@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 
+import { trackAddToCart } from '@/lib/analytics/client'
 import { CART_STORAGE_KEY, type CartItem, cartItemCount } from '@/lib/cart'
 
 type CartContextValue = {
@@ -47,6 +48,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const addItem = useCallback(
     (item: Omit<CartItem, 'quantity'>, quantity = 1) => {
+      // Every add — product page, grid card, carousel — funnels through here,
+      // so the funnel is instrumented once rather than per button.
+      trackAddToCart(item.sku)
+
       setItems((prev) => {
         const existing = prev.find((i) => i.productId === item.productId)
         if (existing) {

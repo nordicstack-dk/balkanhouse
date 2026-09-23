@@ -18,6 +18,7 @@
     "seed:category-images": "cross-env PAYLOAD_DISABLE_DB_PUSH=true tsx scripts/seed-category-images.ts",
     "sync:blob-urls": "cross-env PAYLOAD_DISABLE_DB_PUSH=true tsx scripts/sync-media-blob-urls.ts",
     "verify:product-images": "cross-env PAYLOAD_DISABLE_DB_PUSH=true tsx scripts/verify-product-image-urls.ts",
+    "verify:analytics": "cross-env PAYLOAD_DISABLE_DB_PUSH=true tsx scripts/verify-analytics-queries.ts",
     "seed:products": "tsx scripts/seed-products.ts",
     "seed:promotions": "tsx scripts/seed-promotions.ts",
     "seed:pages": "tsx scripts/seed-page-content.ts",

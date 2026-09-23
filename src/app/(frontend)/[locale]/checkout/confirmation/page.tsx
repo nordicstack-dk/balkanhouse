@@ -1,3 +1,4 @@
+import { OrderPlacedTracker } from '@/components/analytics/OrderPlacedTracker'
 import { ORDER_STATUS } from '@/lib/contracts'
 import { verifyPaymentOnReturn } from '@/lib/orders/verify-payment-return'
 import { getPayloadClient } from '@/lib/payload'
@@ -52,6 +53,9 @@ export default async function CheckoutConfirmationPage({ params, searchParams }:
 
   return (
     <div className="rounded-shell mx-auto max-w-lg bg-paper p-10 text-center shadow-lift ring-1 ring-line/60">
+      {/* Closes the analytics funnel. Only fires when an order number is
+          present, so a bare /confirmation visit is not counted as a sale. */}
+      {orderNumber && <OrderPlacedTracker />}
       {/* Drawn check in its own well — the ✓ glyph rendered at a different weight
           and baseline in every font that happened to serve it. */}
       <div

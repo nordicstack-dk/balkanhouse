@@ -75,6 +75,8 @@ export interface Config {
     orders: Order;
     customers: Customer;
     'order-emails': OrderEmail;
+    'analytics-events': AnalyticsEvent;
+    'analytics-salts': AnalyticsSalt;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -94,6 +96,8 @@ export interface Config {
     orders: OrdersSelect<false> | OrdersSelect<true>;
     customers: CustomersSelect<false> | CustomersSelect<true>;
     'order-emails': OrderEmailsSelect<false> | OrderEmailsSelect<true>;
+    'analytics-events': AnalyticsEventsSelect<false> | AnalyticsEventsSelect<true>;
+    'analytics-salts': AnalyticsSaltsSelect<false> | AnalyticsSaltsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -513,6 +517,76 @@ export interface OrderEmail {
   createdAt: string;
 }
 /**
+ * Cookieless, pseudonymous traffic events behind the statistics dashboard.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "analytics-events".
+ */
+export interface AnalyticsEvent {
+  id: number;
+  type: 'pageview' | 'add_to_cart' | 'order_placed';
+  /**
+   * Server receipt time. Every dashboard query ranges on this.
+   */
+  occurredAt: string;
+  /**
+   * sha256(daily salt + IP + user agent + site). The salt rotates every 24h and old salts are deleted, so this cannot be reversed or linked across days.
+   */
+  visitorHash: string;
+  /**
+   * Random per-pageview id, held in browser memory only (never stored on the device). Lets the exit beacon attach a duration to the right row.
+   */
+  viewId?: string | null;
+  /**
+   * Locale-stripped path. Query strings are discarded before storage.
+   */
+  path: string;
+  pageType:
+    'home' | 'shop' | 'category' | 'product' | 'offers' | 'cart' | 'checkout' | 'confirmation' | 'content' | 'other';
+  /**
+   * Storefront language the page was viewed in (ro/da/en).
+   */
+  locale?: string | null;
+  /**
+   * Set on product views and add-to-cart events, so "hot products" can join to the catalogue.
+   */
+  product?: (number | null) | Product;
+  /**
+   * Visible time on the page, sent by the exit beacon. Null when the visitor left before it fired.
+   */
+  durationMs?: number | null;
+  /**
+   * Host of the referring site only — never the full URL.
+   */
+  referrerHost?: string | null;
+  /**
+   * Two-letter country from edge geolocation. No city or region.
+   */
+  country?: string | null;
+  /**
+   * Derived from the user agent; the agent string itself is discarded.
+   */
+  deviceType?: ('mobile' | 'tablet' | 'desktop') | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Daily rotating salts for visitor hashing. Secret — not readable via the API.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "analytics-salts".
+ */
+export interface AnalyticsSalt {
+  id: number;
+  /**
+   * UTC date (YYYY-MM-DD). Unique, so racing serverless instances converge on one salt per day.
+   */
+  day: string;
+  salt: string;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
@@ -567,6 +641,14 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'order-emails';
         value: number | OrderEmail;
+      } | null)
+    | ({
+        relationTo: 'analytics-events';
+        value: number | AnalyticsEvent;
+      } | null)
+    | ({
+        relationTo: 'analytics-salts';
+        value: number | AnalyticsSalt;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -792,6 +874,36 @@ export interface OrderEmailsSelect<T extends boolean = true> {
   bouncedAt?: T;
   lastEventAt?: T;
   lastError?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "analytics-events_select".
+ */
+export interface AnalyticsEventsSelect<T extends boolean = true> {
+  type?: T;
+  occurredAt?: T;
+  visitorHash?: T;
+  viewId?: T;
+  path?: T;
+  pageType?: T;
+  locale?: T;
+  product?: T;
+  durationMs?: T;
+  referrerHost?: T;
+  country?: T;
+  deviceType?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "analytics-salts_select".
+ */
+export interface AnalyticsSaltsSelect<T extends boolean = true> {
+  day?: T;
+  salt?: T;
   updatedAt?: T;
   createdAt?: T;
 }

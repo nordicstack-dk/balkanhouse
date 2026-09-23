@@ -8,7 +8,8 @@
     "about": "Despre noi",
     "faq": "Întrebări frecvente",
     "contact": "Contact",
-    "cart": "Coș"
+    "cart": "Coș",
+    "privacy": "Confidențialitate"
   },
   "home": {
     "heroTitle": "Gust de acasă, la tine în Danemarca",
@@ -149,5 +150,31 @@
     "currency": "DKK",
     "loading": "Se încarcă...",
     "error": "A apărut o eroare."
+  },
+  "privacy": {
+    "title": "Confidențialitate",
+    "intro": "Magazinul nostru măsoară traficul propriu, ca să știm ce produse și ce pagini vă interesează. O facem fără module cookie, fără urmărire publicitară și fără servicii externe — de aceea nu vedeți nicio bandă de consimțământ.",
+    "collectTitle": "Ce înregistrăm",
+    "collectIntro": "Pentru fiecare pagină vizitată păstrăm doar atât:",
+    "collect1": "pagina vizitată și limba în care ați folosit magazinul",
+    "collect2": "cât timp a fost vizibilă pagina",
+    "collect3": "site-ul de la care ați venit — doar numele domeniului",
+    "collect4": "țara (niciodată orașul) și tipul dispozitivului: telefon, tabletă sau calculator",
+    "collect5": "un cod unic, creat printr-un calcul ireversibil, care ne ajută doar să nu vă numărăm de două ori în aceeași zi",
+    "notCollectTitle": "Ce nu păstrăm",
+    "notCollectIntro": "Nu salvăm niciodată:",
+    "notCollect1": "adresa IP — este folosită o clipă pentru calcul, apoi dispare",
+    "notCollect2": "ce ați căutat sau ce apare după semnul „?” în adresa paginii",
+    "notCollect3": "nicio legătură între vizita dumneavoastră și comandă, e-mail sau cont",
+    "keyTitle": "De ce nu puteți fi identificat",
+    "keyBody": "Codul unic se calculează cu un secret care se schimbă în fiecare zi și este șters după 48 de ore. După ștergerea lui, nimeni — nici noi — nu mai poate afla cui îi aparțineau datele, iar vizita de azi nu poate fi legată de cea de mâine. Datele brute se șterg complet după 90 de zile.",
+    "cookiesTitle": "Module cookie",
+    "cookiesBody": "Nu folosim module cookie pentru statistici. Singurul lucru păstrat în browserul dumneavoastră este coșul de cumpărături, necesar pentru ca magazinul să funcționeze.",
+    "optOutTitle": "Dacă nu doriți să fiți măsurat",
+    "optOutBody": "Activați semnalul „Global Privacy Control” sau „Do Not Track” din browser. Le respectăm pe amândouă: browserul nu trimite nimic, iar serverul nostru ignoră cererea. Nu aveți nevoie de cont și nu trebuie să ne cereți nimic.",
+    "rightsTitle": "Drepturile dumneavoastră",
+    "rightsBody": "Aveți dreptul de acces, rectificare, ștergere și opoziție. În cazul statisticilor nu vă putem găsi datele, pentru că nu vă putem identifica — exact acesta este scopul. Pentru comenzi și datele de client ne puteți scrie oricând.",
+    "contactTitle": "Contact",
+    "contactBody": "Pentru orice întrebare legată de datele dumneavoastră, scrieți-ne la:"
   }
 }

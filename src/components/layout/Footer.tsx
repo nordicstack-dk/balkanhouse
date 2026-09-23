@@ -22,6 +22,9 @@ export function Footer({ supportEmail, supportPhone }: FooterProps) {
     { href: '/despre' as const, label: tNav('about') },
     { href: '/faq' as const, label: tNav('faq') },
     { href: '/contact' as const, label: tNav('contact') },
+    // Required disclosure for the analytics — a privacy notice nobody can find
+    // is not transparency. See docs/analytics-privacy.md.
+    { href: '/confidentialitate' as const, label: tNav('privacy') },
   ]
 
   return (

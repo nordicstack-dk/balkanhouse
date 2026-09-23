@@ -8,7 +8,8 @@
     "about": "About us",
     "faq": "FAQ",
     "contact": "Contact",
-    "cart": "Cart"
+    "cart": "Cart",
+    "privacy": "Privacy"
   },
   "home": {
     "heroTitle": "Taste of home in Denmark",
@@ -149,5 +150,31 @@
     "currency": "DKK",
     "loading": "Loading...",
     "error": "An error occurred."
+  },
+  "privacy": {
+    "title": "Privacy",
+    "intro": "We measure traffic on our own shop so we can see which products and pages people are interested in. We do it without cookies, without advertising trackers and without outside services — which is why you never see a consent banner here.",
+    "collectTitle": "What we record",
+    "collectIntro": "For each page you visit, we keep only this:",
+    "collect1": "which page you viewed, and the language you used the shop in",
+    "collect2": "how long the page was visible",
+    "collect3": "the site you arrived from — the domain name only",
+    "collect4": "country (never city) and device type: phone, tablet or computer",
+    "collect5": "a one-off code, produced by a one-way calculation, used only so we do not count you twice on the same day",
+    "notCollectTitle": "What we never keep",
+    "notCollectIntro": "We never store:",
+    "notCollect1": "your IP address — it is used for a moment in the calculation, then discarded",
+    "notCollect2": "what you searched for, or anything after the “?” in a page address",
+    "notCollect3": "any link between your visit and your order, email or account",
+    "keyTitle": "Why you cannot be identified",
+    "keyBody": "The one-off code is calculated using a secret that changes every day and is deleted after 48 hours. Once it is gone, nobody — including us — can work out whose figures these were, and today’s visit cannot be connected to tomorrow’s. The raw records are deleted entirely after 90 days.",
+    "cookiesTitle": "Cookies",
+    "cookiesBody": "We use no cookies for statistics. The only thing kept in your browser is your shopping basket, which the shop needs in order to work.",
+    "optOutTitle": "If you would rather not be measured",
+    "optOutBody": "Turn on “Global Privacy Control” or “Do Not Track” in your browser. We honour both: your browser sends nothing, and our server discards the request as well. No account, and no request to us, is needed.",
+    "rightsTitle": "Your rights",
+    "rightsBody": "You have the right of access, rectification, erasure and objection. For the statistics we cannot find your data, because we cannot identify you — that is the whole point of the design. For orders and customer details, you are welcome to write to us at any time.",
+    "contactTitle": "Contact",
+    "contactBody": "If you have any question about your data, write to us at:"
   }
 }

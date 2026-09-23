@@ -8,7 +8,8 @@
     "about": "Om os",
     "faq": "FAQ",
     "contact": "Kontakt",
-    "cart": "Kurv"
+    "cart": "Kurv",
+    "privacy": "Privatliv"
   },
   "home": {
     "heroTitle": "Smag af hjemmet i Danmark",
@@ -149,5 +150,31 @@
     "currency": "DKK",
     "loading": "Indlæser...",
     "error": "Der opstod en fejl."
+  },
+  "privacy": {
+    "title": "Privatliv",
+    "intro": "Vi måler trafikken på vores egen butik for at se, hvilke varer og sider der interesserer jer. Det sker uden cookies, uden reklamesporing og uden eksterne tjenester — derfor møder du ingen samtykkebanner.",
+    "collectTitle": "Det registrerer vi",
+    "collectIntro": "For hver sidevisning gemmer vi kun dette:",
+    "collect1": "hvilken side du så, og hvilket sprog du brugte butikken på",
+    "collect2": "hvor længe siden var synlig",
+    "collect3": "hvilket websted du kom fra — kun domænenavnet",
+    "collect4": "land (aldrig by) og enhedstype: telefon, tablet eller computer",
+    "collect5": "en engangskode, dannet ved en uvendbar beregning, som kun bruges til ikke at tælle dig to gange samme dag",
+    "notCollectTitle": "Det gemmer vi ikke",
+    "notCollectIntro": "Vi gemmer aldrig:",
+    "notCollect1": "din IP-adresse — den bruges et øjeblik til beregningen og forsvinder derefter",
+    "notCollect2": "hvad du søgte efter, eller hvad der står efter „?” i adressen",
+    "notCollect3": "nogen forbindelse mellem dit besøg og din ordre, e-mail eller konto",
+    "keyTitle": "Hvorfor du ikke kan identificeres",
+    "keyBody": "Engangskoden beregnes med en hemmelighed, der skiftes hvert døgn og slettes efter 48 timer. Når den er slettet, kan ingen — heller ikke vi — finde ud af, hvem tallene hørte til, og ingen kan forbinde dagens besøg med morgendagens. Rådata slettes helt efter 90 dage.",
+    "cookiesTitle": "Cookies",
+    "cookiesBody": "Vi bruger ikke cookies til statistik. Det eneste, der gemmes i din browser, er din indkøbskurv, som er nødvendig for, at butikken virker.",
+    "optOutTitle": "Hvis du ikke vil måles",
+    "optOutBody": "Slå „Global Privacy Control” eller „Do Not Track” til i din browser. Vi respekterer begge: browseren sender ingenting, og vores server afviser desuden anmodningen. Du skal hverken oprette en konto eller kontakte os.",
+    "rightsTitle": "Dine rettigheder",
+    "rightsBody": "Du har ret til indsigt, berigtigelse, sletning og indsigelse. For statistikken kan vi ikke finde dine data, fordi vi ikke kan identificere dig — det er netop hensigten. For ordrer og kundeoplysninger er du altid velkommen til at skrive.",
+    "contactTitle": "Kontakt",
+    "contactBody": "Har du spørgsmål til dine data, så skriv til os på:"
   }
 }

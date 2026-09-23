@@ -6,6 +6,8 @@ import { buildConfig } from 'payload'
 import { fileURLToPath } from 'url'
 import sharp from 'sharp'
 
+import { AnalyticsEvents } from './collections/AnalyticsEvents'
+import { AnalyticsSalts } from './collections/AnalyticsSalts'
 import { Categories } from './collections/Categories'
 import { Customers } from './collections/Customers'
 import { Media } from './collections/Media'
@@ -55,12 +57,32 @@ export default buildConfig({
     },
     components: {
       beforeDashboard: ['@/components/admin/OrdersAttention#OrdersAttentionPanel'],
+      // Custom views get no nav entry of their own, so the sidebar link is
+      // added explicitly — otherwise the dashboard is URL-only.
+      afterNavLinks: ['@/components/admin/statistics/StatisticsNavLink#StatisticsNavLink'],
+      views: {
+        statistics: {
+          Component: '@/components/admin/statistics/StatisticsView#StatisticsView',
+          path: '/statistics',
+        },
+      },
     },
     importMap: {
       baseDir: path.resolve(dirname),
     },
   },
-  collections: [Users, Media, Categories, Products, Promotions, Orders, Customers, OrderEmails],
+  collections: [
+    Users,
+    Media,
+    Categories,
+    Products,
+    Promotions,
+    Orders,
+    Customers,
+    OrderEmails,
+    AnalyticsEvents,
+    AnalyticsSalts,
+  ],
   globals: [Settings, About, Faq, Contact],
   editor: lexicalEditor(),
   secret: process.env.PAYLOAD_SECRET || '',

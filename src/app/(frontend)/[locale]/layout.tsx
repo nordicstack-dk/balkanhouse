@@ -4,6 +4,7 @@ import { getMessages, getTranslations, setRequestLocale } from 'next-intl/server
 import { hasLocale } from 'next-intl'
 import { notFound } from 'next/navigation'
 
+import { AnalyticsTracker } from '@/components/analytics/AnalyticsTracker'
 import { Footer } from '@/components/layout/Footer'
 import { Header } from '@/components/layout/Header'
 import { NavigationProgress } from '@/components/layout/NavigationProgress'
@@ -49,6 +50,9 @@ export default async function LocaleLayout({ children, params }: Props) {
           <Suspense fallback={null}>
             <NavigationProgress />
           </Suspense>
+          {/* Cookieless page-view tracking. Renders nothing and stores nothing
+              on the device — see src/lib/analytics/contracts.ts. */}
+          <AnalyticsTracker />
           <Header />
           <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 md:py-16">{children}</main>
           <Footer supportEmail={settings.email} supportPhone={settings.phone} />
