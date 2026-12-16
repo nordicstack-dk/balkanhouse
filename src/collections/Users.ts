@@ -16,6 +16,12 @@ export const Users: CollectionConfig = {
     // start returning 401/403 on every background request. The admin UI also
     // refreshes the token while active, so this mainly covers idle gaps.
     tokenExpiration: 60 * 60 * 8, // 8 hours
+    cookies: {
+      // Payload defaults to secure: false; the session cookie must never travel
+      // over plain http in production (audit item 15). Local http dev keeps working.
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'Lax',
+    },
   },
   fields: [
     // Email added by default

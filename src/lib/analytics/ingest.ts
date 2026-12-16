@@ -1,3 +1,5 @@
+import { createHash, randomBytes } from 'node:crypto'
+
 import { createLogger } from '@/lib/log'
 import { getPayloadClient } from '@/lib/payload'
 
@@ -64,21 +66,51 @@ const VALID_TYPES: ReadonlySet<string> = new Set([
  */
 const RATE_WINDOW_MS = 60_000
 const RATE_MAX_EVENTS = 120
+/** Hard caps so a flood of new keys cannot grow memory without bound (item 13). */
+export const MAX_RATE_KEYS = 10_000
+export const MAX_SKU_CACHE_ENTRIES = 2_000
 const seen = new Map<string, { count: number; resetAt: number }>()
 
-function rateLimited(visitorHash: string, now: number): boolean {
-  const entry = seen.get(visitorHash)
+/**
+ * The limiter is keyed on the client IP only (audit item 13): keyed on the
+ * visitor hash, which mixes in the User-Agent, a flooder got a fresh budget
+ * per made-up UA. The IP is hashed with a random per-process secret, so the
+ * map never holds a raw address and the key means nothing outside this
+ * instance's memory.
+ */
+const RATE_KEY_SECRET = randomBytes(16)
+export function rateLimitKey(ip: string): string {
+  return createHash('sha256').update(RATE_KEY_SECRET).update(ip).digest('base64url').slice(0, 22)
+}
+
+/** Delete oldest-inserted entries until the map is at most `max` long. */
+function evictOldest<K, V>(map: Map<K, V>, max: number): void {
+  while (map.size > max) {
+    const oldest = map.keys().next()
+    if (oldest.done) break
+    map.delete(oldest.value)
+  }
+}
+
+export function rateLimited(key: string, now: number): boolean {
+  const entry = seen.get(key)
   if (!entry || now > entry.resetAt) {
-    seen.set(visitorHash, { count: 1, resetAt: now + RATE_WINDOW_MS })
-    // Opportunistic sweep so the map cannot grow without bound on a long-lived
-    // instance; cheap because it only runs when a new window opens.
-    if (seen.size > 5000) {
-      for (const [key, value] of seen) if (now > value.resetAt) seen.delete(key)
+    seen.delete(key)
+    seen.set(key, { count: 1, resetAt: now + RATE_WINDOW_MS })
+    // Sweep expired windows when the map gets large, then enforce the cap.
+    if (seen.size > MAX_RATE_KEYS / 2) {
+      for (const [k, value] of seen) if (now > value.resetAt) seen.delete(k)
     }
+    evictOldest(seen, MAX_RATE_KEYS)
     return false
   }
   entry.count += 1
   return entry.count > RATE_MAX_EVENTS
+}
+
+/** Test hook. */
+export function rateLimiterSizeForTests(): number {
+  return seen.size
 }
 
 /** Parses and bounds the duration an exit beacon reports. */
@@ -116,7 +148,10 @@ async function resolveProductId(sku: string | null): Promise<number | null> {
       overrideAccess: true,
     })
     const id = result.docs[0]?.id ?? null
+    // The SKU comes from the client (add-to-cart beacons), so bound the cache.
+    skuCache.delete(sku)
     skuCache.set(sku, { id: typeof id === 'number' ? id : null, expiresAt: now + SKU_TTL_MS })
+    evictOldest(skuCache, MAX_SKU_CACHE_ENTRIES)
     return typeof id === 'number' ? id : null
   } catch (err) {
     log.warn('product lookup failed; storing event without product link', { err })
@@ -190,7 +225,9 @@ export async function ingest(
     return { stored: false, reason: 'error' }
   }
 
-  if (rateLimited(visitorHash, Date.now())) return { stored: false, reason: 'rate_limited' }
+  if (rateLimited(rateLimitKey(clientIp(headers)), Date.now())) {
+    return { stored: false, reason: 'rate_limited' }
+  }
 
   try {
     // The exit beacon updates an existing row rather than inserting one.

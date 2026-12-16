@@ -215,6 +215,7 @@ Verdict key: **Confirmed** = the claim holds as written. **Partly confirmed** = 
     - Batch 3.
 
 - [ ] 13. No rate limiting on the checkout server action, the confirmation page or `/api/analytics/collect`
+  - **Partly fixed in batch 7** (in-code part): the analytics limiter is keyed on a per-process hash of the IP only (no UA), and both in-memory maps are capped (10 000 rate keys, 2 000 SKU entries, oldest evicted). Remaining for the owner: Vercel Firewall rate-limit rules (checkout action, `/api/analytics/collect`, `/*/checkout/confirmation`), Cloudflare Turnstile on checkout (needs a site key), and a per-recipient order-email throttle (not done: it would also hold back a legitimate second order).
   - **Verdict:** Confirmed.
   - **Severity:** Medium (keep).
   - **Evidence:**
@@ -242,7 +243,8 @@ Verdict key: **Confirmed** = the claim holds as written. **Partly confirmed** = 
     - The rate limit comes with item 13.
     - Batch 1 (same file as item 20).
 
-- [ ] 15. No security headers, and the admin cookie is not `Secure`
+- [x] 15. No security headers, and the admin cookie is not `Secure`
+  - **Fixed in batch 7**, `headers()` in `next.config.ts` adds nosniff, Referrer-Policy, `X-Frame-Options: SAMEORIGIN`, HSTS (1 year, no includeSubDomains), Permissions-Policy and a report-only CSP; `poweredByHeader: false` drops `X-Powered-By`; the admin cookie is `Secure` in production (`SameSite=Lax`). Platform HSTS on the production domain still to be checked by the owner; enforce the CSP once the console is clean.
   - **Verdict:** Confirmed for the app. Platform headers could not be checked locally.
   - **Severity:** Medium (keep).
   - **Evidence:**
