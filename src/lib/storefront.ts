@@ -6,6 +6,7 @@ import { PUBLISHED_STOCK_STATUSES, STOCK_STATUS } from '@/lib/contracts'
 import type { About, Category, Contact, Faq, Media, Product, Promotion, Setting } from '@/payload-types'
 
 import { getPayloadClient } from './payload'
+import { isPromotionActive, sortPromotions } from './promotions'
 import { matchesSearch } from './search'
 import { searchProductIds } from './search-db'
 
@@ -282,31 +283,41 @@ export async function getRelatedProductsByKeyword(
   )()
 }
 
-export async function getActivePromotions(): Promise<Promotion[]> {
+/**
+ * Promotions that have not ended, including upcoming ones, cached. Whether one
+ * is live is decided per request in getActivePromotions, so a promotion starts
+ * and ends on time regardless of when this cache was filled (audit item 8).
+ * The two-day margin on endDate only trims long-finished rows from the query;
+ * the exact day check happens per request.
+ */
+async function getCurrentAndUpcomingPromotions(): Promise<Promotion[]> {
   return unstable_cache(
     async () => {
       const payload = await getPayloadClient()
-      const now = new Date().toISOString()
+      const cutoff = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString()
 
       const result = await payload.find({
         collection: 'promotions',
-        where: {
-          and: [
-            { startDate: { less_than_equal: now } },
-            { endDate: { greater_than_equal: now } },
-          ],
-        },
+        where: { endDate: { greater_than_equal: cutoff } },
         // depth 2 is required here: promotion -> product -> images must all be
         // populated so the homepage carousel can render product cards with images.
-        limit: 50,
+        // No limit (was 50) and a stable order (audit item 8).
+        pagination: false,
+        sort: ['-percentOff', 'id'],
         depth: 2,
       })
 
       return result.docs
     },
-    ['storefront', 'promotions'],
+    ['storefront', 'promotions', 'v2'],
     { revalidate: REVALIDATE_SECONDS, tags: ['promotions'] },
   )()
+}
+
+/** Promotions live right now (Copenhagen calendar days), highest discount first. */
+export async function getActivePromotions(now: Date = new Date()): Promise<Promotion[]> {
+  const promotions = await getCurrentAndUpcomingPromotions()
+  return sortPromotions(promotions.filter((promotion) => isPromotionActive(promotion, now)))
 }
 
 /**

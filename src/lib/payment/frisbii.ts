@@ -1,5 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 
+import { toOre } from '@/lib/pricing'
+
 import type {
   CancelPaymentSessionResult,
   ChargeInfo,
@@ -197,7 +199,7 @@ export function isWebhookTooOld(timestamp: string | undefined, now: Date = new D
 
 /** Convert DKK to øre without float drift (e.g. 1.005 → 101, not 100). */
 export function dkkToMinorUnits(amountDkk: number): number {
-  return Math.round(Number((amountDkk * 100).toFixed(4)))
+  return toOre(amountDkk)
 }
 
 export class FrisbiiPaymentGateway implements PaymentGateway {

@@ -18,7 +18,7 @@ export const Promotions: CollectionConfig = {
     listSearchableFields: ['name'],
     group: 'Catalog',
     description:
-      'Time-boxed discounts applied to selected products. A promotion is live between its start and end dates (inclusive).',
+      'Time-boxed discounts applied to selected products. A promotion is live from the start of its first day to the end of its last day (Copenhagen time). When several promotions include one product, the highest discount applies.',
   },
   fields: [
     {
@@ -44,7 +44,7 @@ export const Promotions: CollectionConfig = {
       type: 'date',
       required: true,
       admin: {
-        description: 'First day the promotion is active (inclusive).',
+        description: 'First day the promotion is active, from 00:00 Copenhagen time.',
         date: {
           pickerAppearance: 'dayOnly',
         },
@@ -55,7 +55,7 @@ export const Promotions: CollectionConfig = {
       type: 'date',
       required: true,
       admin: {
-        description: 'Last day the promotion is active (inclusive).',
+        description: 'Last day the promotion is active, until 23:59 Copenhagen time.',
         date: {
           pickerAppearance: 'dayOnly',
         },

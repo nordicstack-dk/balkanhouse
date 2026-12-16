@@ -1,3 +1,5 @@
+import { fromOre, toOre } from '@/lib/pricing'
+
 export type OrderLineItemInput = {
   unitPriceDkk?: number | null
   quantity?: number | null
@@ -6,8 +8,9 @@ export type OrderLineItemInput = {
   [key: string]: unknown
 }
 
+/** Line total in integer øre: unit price (rounded to øre) × quantity (audit item 10). */
 export function computeLineTotalDkk(unitPriceDkk: number, quantity: number): number {
-  return Math.round(unitPriceDkk * quantity * 100) / 100
+  return fromOre(Math.round(toOre(unitPriceDkk) * quantity))
 }
 
 export function normalizeLineItem<T extends OrderLineItemInput>(
@@ -44,14 +47,12 @@ export type OrderTotals = {
 
 export function computeOrderTotals(input: OrderTotalsInput): OrderTotals {
   const lineItems = (input.lineItems ?? []).map(normalizeLineItem)
-  const subtotalDkk =
-    Math.round(lineItems.reduce((sum, line) => sum + line.lineTotalDkk, 0) * 100) / 100
-  const shippingCostDkk = input.shippingCostDkk ?? 0
-  const discountDkk = input.discountDkk ?? 0
-  const totalDkk = Math.max(
-    0,
-    Math.round((subtotalDkk + shippingCostDkk - discountDkk) * 100) / 100,
-  )
+  // Summed in integer øre so totals never drift by a float øre (audit item 10).
+  const subtotalOre = lineItems.reduce((sum, line) => sum + toOre(line.lineTotalDkk), 0)
+  const shippingOre = toOre(input.shippingCostDkk ?? 0)
+  const discountOre = toOre(input.discountDkk ?? 0)
+  const subtotalDkk = fromOre(subtotalOre)
+  const totalDkk = fromOre(Math.max(0, subtotalOre + shippingOre - discountOre))
 
   return { lineItems, subtotalDkk, totalDkk }
 }

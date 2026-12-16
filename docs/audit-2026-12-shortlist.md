@@ -130,7 +130,8 @@ Verdict key: **Confirmed** = the claim holds as written. **Partly confirmed** = 
     - With item 1's fix in place, this is defence in depth.
     - Batch 1.
 
-- [ ] 8. Promotions are inconsistent across pages and do not expire on time; first match wins with no sort; `dayOnly` date handling
+- [x] 8. Promotions are inconsistent across pages and do not expire on time; first match wins with no sort; `dayOnly` date handling
+  - **Fixed in batch 4**, promotions are compared as Copenhagen calendar days (fixes the noon-saved `dayOnly` dates, existing rows included); the cache holds current and upcoming promotions with no 50 limit and a stable sort, and "active" is decided per request, so start and end are on time; the highest `percentOff` wins; admin texts corrected. Page HTML still has its 60 s ISR window.
   - **Verdict:** Confirmed, with a sharper date finding.
   - **Severity:** Medium (keep).
   - **Evidence:**
@@ -166,6 +167,7 @@ Verdict key: **Confirmed** = the claim holds as written. **Partly confirmed** = 
     - Batch 3. The confirmation-page part comes after batch 1, which also edits that page.
 
 - [ ] 10. Float DKK rounding is off by 1 øre on half-øre cases, and 3-decimal prices are accepted
+  - **Partly fixed in batch 4**: `applyPromo`, line totals, order totals and the cart subtotal compute in integer øre (`toOre`). Remaining: `priceDkk` 2-decimal validation on save (batch 6).
   - **Verdict:** Confirmed.
   - **Severity:** Low (keep).
   - **Evidence:**

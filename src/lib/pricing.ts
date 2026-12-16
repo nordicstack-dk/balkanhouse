@@ -6,9 +6,26 @@ export function formatPriceDkk(amount: number): string {
   }).format(amount)
 }
 
+/**
+ * DKK → øre as an exact integer. Multiplying a 2-decimal float by 100 can land
+ * just below the half (10.075 * 100 = 1007.4999…), so the product is first
+ * rounded to 4 decimals, which removes the float noise but keeps a true half.
+ */
+export function toOre(amountDkk: number): number {
+  return Math.round(Number((amountDkk * 100).toFixed(4)))
+}
+
+export function fromOre(ore: number): number {
+  return ore / 100
+}
+
+/**
+ * Promotional price, computed in integer øre so half-øre cases round half up
+ * (1.15 kr at 10 % → 1.04 kr, not 1.03; audit item 10).
+ */
 export function applyPromo(price: number, percentOff: number | null): number {
   if (!percentOff) return price
-  return Math.round(price * (1 - percentOff / 100) * 100) / 100
+  return fromOre(Math.round((toOre(price) * (100 - percentOff)) / 100))
 }
 
 /**

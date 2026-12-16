@@ -1,5 +1,6 @@
 import type { Unit } from '@/lib/contracts'
-import { applyPromo } from '@/lib/pricing'
+import { computeLineTotalDkk } from '@/lib/orders/order-totals'
+import { applyPromo, fromOre, toOre } from '@/lib/pricing'
 
 export type CartItem = {
   productId: number
@@ -27,9 +28,13 @@ export function clampCartQuantity(quantity: number): number {
 export function cartSubtotal(items: CartItem[]): number {
   // Single source of truth for promo pricing so the cart total can never drift
   // from the checkout summary and the created order (audit F27).
-  return items.reduce((sum, item) => {
-    return sum + applyPromo(item.priceDkk, item.promoPercent) * item.quantity
-  }, 0)
+  // Same integer-øre math as the server's order totals (audit item 10).
+  return fromOre(
+    items.reduce((sum, item) => {
+      const unit = applyPromo(item.priceDkk, item.promoPercent)
+      return sum + toOre(computeLineTotalDkk(unit, item.quantity))
+    }, 0),
+  )
 }
 
 export function cartItemCount(items: CartItem[]): number {
