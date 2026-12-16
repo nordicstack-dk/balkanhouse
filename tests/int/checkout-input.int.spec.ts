@@ -48,10 +48,27 @@ describe('checkout names (INPUT-1)', () => {
     'Jean-Luc St. Pierre',
     'Zoë',
     'José María de la Cruz',
+    // REV-3 / REV-6
+    'J. P. Hansen',
+    'H.C. Andersen',
+    'O\u00B4Neil',
+    'Anne\u2013Marie',
   ])('accepts %j', (name) => {
     expect(isValidPersonName(name)).toBe(true)
     const result = validateCheckoutInput({ ...pickupCustomer, firstName: name, lastName: name }, [item])
     expect(result.ok).toBe(true)
+  })
+
+  it('stores apostrophe and dash variants as plain ASCII (REV-6)', () => {
+    for (const [input, stored] of [
+      ['O\u00B4Neil', "O'Neil"],
+      ['O\u2019Neil', "O'Neil"],
+      ['O\u0060Neil', "O'Neil"],
+      ['Anne\u2013Marie', 'Anne-Marie'],
+    ]) {
+      const result = validateCheckoutInput({ ...pickupCustomer, lastName: input }, [item])
+      expect(result.ok && result.value.lastName).toBe(stored)
+    }
   })
 
   it('stores a decomposed diacritic in NFC form', () => {
@@ -78,6 +95,15 @@ describe('checkout names (INPUT-1)', () => {
     '-Ana',
     'Ana: urgent',
     'a'.repeat(51),
+    // REV-3: domains outside any TLD list
+    'Refund at mobilepay-dk.me',
+    'Ana paypal.co.uk',
+    'Ion bit.do',
+    'Ana evil.com',
+    'Ana pay-here.shop',
+    // Our call: one person per name field, no "&" or brackets
+    'Ion & Maria',
+    'Pop (Ionescu)',
   ])('rejects %j with invalid_name', (name) => {
     expect(isValidPersonName(name)).toBe(false)
     expect(validateCheckoutInput({ ...pickupCustomer, firstName: name }, [item])).toEqual({
@@ -111,6 +137,18 @@ describe('checkout delivery address (INPUT-1)', () => {
     'Bd. Unirii nr. 5, bl. A2, sc. 1, et. 3, ap. 12',
     'Vesterbrogade 123B, 1. mf (#4)',
     'Strada Roșu 3',
+    // REV-3: Danish floor/side and Romanian abbreviations without a space
+    'Nørrebrogade 1, 2.tv',
+    'Østerbrogade 1, st.th',
+    'Ved Stranden 2, 1.mf',
+    'Amagerbrogade 5, 3.sal',
+    'Sdr.Boulevard 12',
+    'Bd.Unirii 5',
+    // REV-6: copy/paste punctuation
+    'Nørrebrogade 1\u20133',
+    'Nørrebrogade 1\u20143',
+    'Bryggen \u201EKalvebod\u201C 3',
+    'Bryggen \u201CKalvebod\u201D 3',
   ])('accepts street %j', (street) => {
     expect(isValidStreet(street)).toBe(true)
     expect(validateCheckoutInput(withAddress({ street }), [item]).ok).toBe(true)
@@ -127,6 +165,18 @@ describe('checkout delivery address (INPUT-1)', () => {
     'Gade 1\nYour order is on hold',
     'Gade 1\u202E',
     'Gade 1: pay now',
+    // REV-3: generic domains
+    'Login mobilepay.de/x',
+    'mobilepay.de/x',
+    'evil.com',
+    'www.evil.dk',
+    'bit.ly/x',
+    'pay-here.shop',
+    'Gade 1, mobilepay-dk.me',
+    'Gade 1 paypal.co.uk',
+    'Gade 1 bit.do',
+    'Str.Shop 1',
+    'Gade 1, Evil.Com',
   ])('rejects street %j with invalid_address', (street) => {
     expect(isValidStreet(street)).toBe(false)
     expect(validateCheckoutInput(withAddress({ street }), [item])).toEqual({
@@ -143,7 +193,7 @@ describe('checkout delivery address (INPUT-1)', () => {
     },
   )
 
-  it.each(['www.evil.dk', 'pay-now.com', 'Aarhus\nC', 'Aarhus 12345678', 'Aarhus @ evil', 'Aarhus/https'])(
+  it.each(['www.evil.dk', 'pay-now.com', 'Aarhus\nC', 'Aarhus 12345678', 'Aarhus @ evil', 'Aarhus/https', 'mobilepay.de', 'pay-here.shop', 'Aarhus bit.do'])(
     'rejects city %j with invalid_address',
     (city) => {
       expect(isValidCity(city)).toBe(false)
@@ -200,6 +250,9 @@ describe('checkout pickup notes (INPUT-1)', () => {
     'Vin pe la ora 17, mulțumesc!\nSun la ușă.',
     'Ring på klokken, 2. sal. Tlf. 11 22 33 44',
     'Please keep the cozonac aside (2 pcs).',
+    // REV-6: emoji, including ZWJ sequences and skin tones
+    'Mulțumesc! \u{1F64F}\u{1F3FD} \u{1F468}\u200D\u{1F469}\u200D\u{1F467} \u2764\uFE0F',
+    'Jeg kommer f.eks. ca.kl.14',
   ])('accepts %j', (pickupNotes) => {
     expect(isValidNotes(pickupNotes)).toBe(true)
     const result = validateCheckoutInput({ ...pickupCustomer, pickupNotes }, [item])
@@ -215,14 +268,25 @@ describe('checkout pickup notes (INPUT-1)', () => {
     'Pay at https://evil.example/now',
     'See www.evil.dk',
     'evil.com/pay',
-    'Note\u0007bell',
-    'Note\u202Ereversed',
+    'Pay at mobilepay.de/x',
+    'See bit.do',
+    'Refund at mobilepay-dk.me',
   ])('rejects %j with invalid_notes', (pickupNotes) => {
     expect(validateCheckoutInput({ ...pickupCustomer, pickupNotes }, [item])).toEqual({
       ok: false,
       error: 'invalid_notes',
     })
   })
+
+  it.each(['Note\u0007bell', 'Note\u202Ereversed', 'Note\u200Bhidden'])(
+    'rejects %j with invalid_characters, not the links message (REV-6)',
+    (pickupNotes) => {
+      expect(validateCheckoutInput({ ...pickupCustomer, pickupNotes }, [item])).toEqual({
+        ok: false,
+        error: 'invalid_characters',
+      })
+    },
+  )
 
   it('ignores notes on a delivery order', () => {
     const result = validateCheckoutInput(

@@ -124,7 +124,8 @@
       "invalid_name": "Skriv dit fornavn og efternavn med bogstaver (bindestreg, apostrof og mellemrum er tilladt). Links, e-mailadresser og tal er ikke tilladt.",
       "invalid_address": "Tjek leveringsadressen: skriv kun vej, husnummer, etage og by. Links, e-mailadresser, telefonnumre og linjeskift er ikke tilladt.",
       "invalid_postal_code": "Indtast et gyldigt dansk postnummer (4 cifre, f.eks. 2100). Vi leverer kun i Danmark.",
-      "invalid_notes": "Fjern venligst links fra beskeden til afhentningen."
+      "invalid_notes": "Fjern venligst links fra beskeden til afhentningen.",
+      "invalid_characters": "Beskeden indeholder usynlige tegn eller kontroltegn, som ikke kan bruges. Skriv den igen; emoji og linjeskift er fine."
     },
     "orderNotFoundTitle": "Ordren blev ikke fundet",
     "orderNotFoundMessage": "Vi kunne ikke finde en ordre med dette nummer. Tjek linket i din e-mail, eller kontakt os.",

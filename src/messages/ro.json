@@ -124,7 +124,8 @@
       "invalid_name": "Te rugăm să scrii prenumele și numele doar cu litere (cratima, apostroful și spațiile sunt permise). Linkurile, adresele de email și cifrele nu sunt permise.",
       "invalid_address": "Verifică adresa de livrare: scrie doar strada, numărul, etajul și orașul. Linkurile, adresele de email, numerele de telefon și rândurile noi nu sunt permise.",
       "invalid_postal_code": "Introdu un cod poștal danez valid (4 cifre, de ex. 2100). Livrăm doar în Danemarca.",
-      "invalid_notes": "Te rugăm să elimini linkurile din mesajul pentru ridicare."
+      "invalid_notes": "Te rugăm să elimini linkurile din mesajul pentru ridicare.",
+      "invalid_characters": "Mesajul conține caractere invizibile sau de control care nu pot fi folosite. Te rugăm să-l scrii din nou; emoji și rândurile noi sunt în regulă."
     },
     "orderNotFoundTitle": "Comanda nu a fost găsită",
     "orderNotFoundMessage": "Nu am găsit o comandă cu acest număr. Verifică linkul din emailul primit sau contactează-ne.",

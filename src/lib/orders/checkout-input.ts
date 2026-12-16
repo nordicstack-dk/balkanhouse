@@ -31,67 +31,147 @@ export const CHECKOUT_LIMITS = {
 
 /** Control characters (incl. CR/LF/tab), zero-width and bidi formatting characters. */
 const CONTROL_CHARS = /[\p{Cc}\p{Cf}\u2028\u2029]/u
-/** Same, but allowing line feed and tab: notes come from a textarea. */
-const CONTROL_CHARS_EXCEPT_NEWLINE = /[\p{Cf}\u2028\u2029\u0000-\u0008\u000B-\u001F\u007F-\u009F]/u
+/**
+ * Notes come from a textarea: line feed and tab are fine, and so are the
+ * zero-width joiner and emoji tag characters that emoji sequences use.
+ * Bidi overrides, other format characters and C0/C1 controls are not.
+ */
+const NOTES_BAD_CHARS = /(?![\u200D\u{E0020}-\u{E007F}])[\p{Cf}\u2028\u2029\u0000-\u0008\u000B-\u001F\u007F-\u009F]/u
 
 /**
- * Link-looking text: a scheme (`https://`, `mailto:`-style `x://`), `www.`, a
- * bare `http`/`https` word, or `label.tld` for TLDs that phishing commonly
- * uses. `Str.Mihai` or `Gl.Kongevej` (no space after the dot) are not caught,
- * because their second part is not in the TLD list.
+ * Link-looking text that needs no domain analysis: a scheme (`x://`), `www.`,
+ * or a bare `http`/`https` word.
  */
-const URL_LIKE = new RegExp(
+const SCHEME_LIKE = new RegExp(
   [
     '[a-z][a-z0-9+.-]*:\\/\\/',
     '(?<![\\p{L}\\p{N}])www\\d?\\.',
     '(?<![\\p{L}\\p{N}])https?(?![\\p{L}\\p{N}])',
-    '[\\p{L}\\p{N}-]\\.(?:com|net|org|dk|ro|eu|io|xyz|app|link|ly|info|biz|shop|online|site|top|click|live|pay|cc|tk|ru)(?![\\p{L}\\p{N}])',
   ].join('|'),
   'iu',
 )
 
+/** Every "label.label" pair, overlapping, so "paypal.co.uk" yields paypal|co and co|uk. */
+const DOT_PAIRS = /(?<![\p{L}\p{N}-])(?=([\p{L}\p{N}-]+)\.([\p{L}\p{N}-]+))/gu
+
+/** Danish floor/side: "2.tv", "st.th", "1.mf", "3.sal", "kl.th". */
+const FLOOR_LEFT = /^(?:\d{1,2}|st|kl)$/i
+const FLOOR_RIGHT = new Set(['tv', 'th', 'mf', 'sal', 'st'])
+/** Street-name abbreviations written without a space: "Str.Mihai", "Gl.Kongevej", "Sdr.Boulevard". */
+const STREET_ABBREVIATIONS = new Set([
+  // Danish
+  'gl', 'ny', 'nr', 'sdr', 'ndr', 'nø', 'sø', 'skt', 'st', 'vestre', 'østre', 'h', 'c',
+  // Romanian
+  'str', 'bd', 'bdul', 'b-dul', 'bul', 'cal', 'sos', 'șos', 'şos', 'al', 'ale', 'pța', 'pta',
+  'sp', 'int', 'nr', 'bl', 'sc', 'et', 'ap', 'jud', 'com', 'mun', 'sat', 'sect', 'sec', 'dr', 'sf',
+])
+/**
+ * Real TLDs of 4+ letters that could follow an abbreviation ("Str.Shop"):
+ * these never count as the word after an abbreviation.
+ */
+const LONG_TLDS = new Set([
+  'shop', 'store', 'online', 'site', 'website', 'click', 'live', 'info', 'link', 'life', 'world',
+  'today', 'money', 'cash', 'bank', 'email', 'page', 'help', 'support', 'digital', 'cloud', 'group',
+  'center', 'network', 'tech', 'space', 'zone', 'host', 'work', 'pics', 'mobi', 'name', 'asia',
+  'loan', 'loans', 'finance', 'pay', 'refund', 'delivery', 'express', 'post', 'parcel', 'icu',
+])
+
+/**
+ * True when `left.right` looks like a domain: the right label is 2+ letters
+ * (an alphabetic final label, the shape of every TLD). Exceptions that real
+ * addresses need: a one-letter left label (initials, "H.C.Andersen"), a Danish
+ * floor/side ("2.tv", "st.th"), or a known street abbreviation followed by a
+ * word of 4+ letters that is not itself a TLD ("Str.Mihai", "Gl.Kongevej").
+ */
+function isDomainPair(left: string, right: string): boolean {
+  if (!/^\p{L}{2,}$/u.test(right)) return false
+  const l = left.toLowerCase()
+  const r = right.toLowerCase()
+  if (/^\p{L}$/u.test(left)) return false
+  if (FLOOR_LEFT.test(l) && FLOOR_RIGHT.has(r)) return false
+  if (STREET_ABBREVIATIONS.has(l) && Array.from(r).length >= 4 && !LONG_TLDS.has(r)) return false
+  return true
+}
+
+function containsDomain(value: string): boolean {
+  for (const match of value.matchAll(DOT_PAIRS)) {
+    if (isDomainPair(match[1], match[2])) return true
+  }
+  return false
+}
+
+/**
+ * Notes (pickup only, never emailed) use a looser test so prose like
+ * "f.eks." or "ca.kl.14" passes: a domain counts there only when the right
+ * label is a common TLD or a path follows.
+ */
+const NOTES_DOMAIN =
+  /[\p{L}\p{N}-]\.(?:com|net|org|dk|de|se|no|uk|ro|eu|io|xyz|app|link|ly|do|me|co|info|biz|shop|online|site|top|click|live|pay|cc|tk|ru)(?![\p{L}\p{N}])|[\p{L}\p{N}-]\.\p{L}{2,}\//iu
+
 /** Eight or more digits in a row, optionally split by single spaces, dots, dashes or brackets. */
 const PHONE_RUN = /(?:\d[\s().-]?){8,}/u
 
-/** Letters (any script, with combining marks), spaces, hyphen, apostrophes and dot. */
-const NAME_CHARS = /^[\p{L}\p{M}][\p{L}\p{M} .'’-]*$/u
+/** Letters (any script, with combining marks), spaces, hyphen, apostrophe and dot. */
+const NAME_CHARS = /^[\p{L}\p{M}][\p{L}\p{M} .'-]*$/u
+/**
+ * A dot directly followed by a letter ("paypal.co", "bit.do"): never in a real
+ * name. The one exception is an initial between dots, so "H.C. Andersen" passes.
+ */
+const NAME_DOT_LETTER = /\.(?!\p{L}\.)\p{L}/u
 /** Street: letters, digits, spaces and the punctuation real addresses use. */
-const STREET_CHARS = /^[\p{L}\p{M}\p{N} .,'’()/#&-]+$/u
-/** City: letters, digits (e.g. "2100 København Ø"), spaces, hyphen, apostrophes, dot, comma. */
-const CITY_CHARS = /^[\p{L}\p{M}\p{N} .,'’()-]+$/u
+const STREET_CHARS = /^[\p{L}\p{M}\p{N} .,'"()/#&-]+$/u
+/** City: letters, digits (e.g. "2100 København Ø"), spaces, hyphen, apostrophe, dot, comma. */
+const CITY_CHARS = /^[\p{L}\p{M}\p{N} .,'()-]+$/u
 /** Danish postcode, the only delivery country (create-order.ts DELIVERY_COUNTRY). */
 const DK_POSTCODE = /^\d{4}$/
 /** Longest first or last name accepted (the hard size cap is maxNameLength). */
 export const NAME_MAX_LENGTH = 50
 
+/**
+ * Keyboard and copy/paste variants mapped to plain ASCII before validation
+ * and storage: acute accent, backtick, prime and curly quotes become an
+ * apostrophe; en/em dashes and the minus sign a hyphen; curly double quotes
+ * a straight double quote.
+ */
+export function normalizeTypography(value: string): string {
+  return value
+    .replace(/[\u00B4\u0060\u02B9\u02BC\u2018\u2019\u2032]/g, "'")
+    .replace(/[\u2010-\u2015\u2212]/g, '-')
+    .replace(/[\u201C\u201D\u201E\u00AB\u00BB]/g, '"')
+}
+
 function isLinkFree(value: string): boolean {
-  return !URL_LIKE.test(value) && !value.includes('@')
+  return !SCHEME_LIKE.test(value) && !containsDomain(value) && !value.includes('@')
 }
 
 export function isValidPersonName(value: string): boolean {
+  const name = normalizeTypography(value)
   return (
-    Array.from(value).length <= NAME_MAX_LENGTH &&
-    !CONTROL_CHARS.test(value) &&
-    NAME_CHARS.test(value) &&
-    isLinkFree(value)
+    Array.from(name).length <= NAME_MAX_LENGTH &&
+    !CONTROL_CHARS.test(name) &&
+    NAME_CHARS.test(name) &&
+    !NAME_DOT_LETTER.test(name) &&
+    !SCHEME_LIKE.test(name)
   )
 }
 
 export function isValidStreet(value: string): boolean {
+  const street = normalizeTypography(value)
   return (
-    !CONTROL_CHARS.test(value) &&
-    STREET_CHARS.test(value) &&
-    isLinkFree(value) &&
-    !PHONE_RUN.test(value)
+    !CONTROL_CHARS.test(street) &&
+    STREET_CHARS.test(street) &&
+    isLinkFree(street) &&
+    !PHONE_RUN.test(street)
   )
 }
 
 export function isValidCity(value: string): boolean {
+  const city = normalizeTypography(value)
   return (
-    !CONTROL_CHARS.test(value) &&
-    CITY_CHARS.test(value) &&
-    isLinkFree(value) &&
-    !PHONE_RUN.test(value)
+    !CONTROL_CHARS.test(city) &&
+    CITY_CHARS.test(city) &&
+    isLinkFree(city) &&
+    !PHONE_RUN.test(city)
   )
 }
 
@@ -101,8 +181,14 @@ export function normalizeDanishPostcode(value: string): string | null {
   return DK_POSTCODE.test(stripped) ? stripped : null
 }
 
+/** Notes may hold emoji and line breaks; they must not hold control/bidi characters. */
+export function hasValidNotesCharacters(value: string): boolean {
+  return !NOTES_BAD_CHARS.test(value)
+}
+
+/** Notes must not carry links. */
 export function isValidNotes(value: string): boolean {
-  return !CONTROL_CHARS_EXCEPT_NEWLINE.test(value) && !URL_LIKE.test(value)
+  return !SCHEME_LIKE.test(value) && !NOTES_DOMAIN.test(value)
 }
 
 export type ValidCheckoutInput = {
@@ -130,6 +216,7 @@ export type CheckoutInputError =
   | 'invalid_address'
   | 'invalid_postal_code'
   | 'invalid_notes'
+  | 'invalid_characters'
 
 type Result = { ok: true; value: ValidCheckoutInput } | { ok: false; error: CheckoutInputError }
 
@@ -226,19 +313,20 @@ export function validateCheckoutInput(customer: unknown, items: unknown): Result
     // Delivery is Denmark only (create-order.ts DELIVERY_COUNTRY = 'DK').
     const postalCode = normalizeDanishPostcode(rawPostalCode)
     if (!postalCode) return { ok: false, error: 'invalid_postal_code' }
-    address = { street, city, postalCode }
+    address = { street: normalizeTypography(street), city: normalizeTypography(city), postalCode }
   }
 
   // Notes are only kept on pickup orders; a delivery order drops them unread.
-  if (shippingMethod === SHIPPING_METHOD.PICKUP && pickupNotes && !isValidNotes(pickupNotes)) {
-    return { ok: false, error: 'invalid_notes' }
+  if (shippingMethod === SHIPPING_METHOD.PICKUP && pickupNotes) {
+    if (!hasValidNotesCharacters(pickupNotes)) return { ok: false, error: 'invalid_characters' }
+    if (!isValidNotes(pickupNotes)) return { ok: false, error: 'invalid_notes' }
   }
 
   return {
     ok: true,
     value: {
-      firstName,
-      lastName,
+      firstName: normalizeTypography(firstName),
+      lastName: normalizeTypography(lastName),
       email: normalizedEmail,
       phone,
       shippingMethod,

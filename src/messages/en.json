@@ -124,7 +124,8 @@
       "invalid_name": "Please enter your first and last name using letters only (hyphens, apostrophes and spaces are fine). Links, email addresses and numbers are not allowed.",
       "invalid_address": "Please check the delivery address: use only the street, house number, floor and city. Links, email addresses, phone numbers and line breaks are not allowed.",
       "invalid_postal_code": "Please enter a valid Danish postcode (4 digits, e.g. 2100). We only deliver within Denmark.",
-      "invalid_notes": "Please remove links from the message for the pickup."
+      "invalid_notes": "Please remove links from the message for the pickup.",
+      "invalid_characters": "The message contains invisible or control characters that cannot be used. Please retype it; emoji and line breaks are fine."
     },
     "orderNotFoundTitle": "Order not found",
     "orderNotFoundMessage": "We could not find an order with this number. Check the link in your email or contact us.",
