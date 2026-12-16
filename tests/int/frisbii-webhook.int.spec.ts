@@ -7,6 +7,7 @@ import {
   isWebhookTooOld,
   resolveWebhookStatus,
 } from '@/lib/payment/frisbii'
+import { InvalidWebhookPayloadError } from '@/lib/payment/types'
 
 describe('resolveWebhookStatus (audit item 1)', () => {
   it('maps only authorised and settled invoices to paid', () => {
@@ -94,6 +95,69 @@ describe('FrisbiiPaymentGateway.handleWebhook', () => {
       ).rejects.toThrow('signature')
     } finally {
       process.env.FLATPAY_WEBHOOK_SECRET = previous
+    }
+  })
+})
+
+describe('FrisbiiPaymentGateway.handleWebhook input hardening (security review AUTHZ-9, INPUT-7, INPUT-8)', () => {
+  const secret = 'whsec_test'
+  const sign = (timestamp: string, id: string) =>
+    createHmac('sha256', secret).update(`${timestamp}${id}`).digest('hex')
+  const gateway = () =>
+    new FrisbiiPaymentGateway('https://example.invalid', 'https://example.invalid')
+  const env = process.env as Record<string, string | undefined>
+
+  it('returns the signed webhook id as webhookId, separately from the unsigned event_id', async () => {
+    const previous = env.FLATPAY_WEBHOOK_SECRET
+    env.FLATPAY_WEBHOOK_SECRET = secret
+    try {
+      const timestamp = '2026-12-16T12:00:00.000+00:00'
+      const result = await gateway().handleWebhook(
+        { id: 'wh_9', event_id: 'ev_9', timestamp, signature: sign(timestamp, 'wh_9') },
+        {},
+      )
+      expect(result).toMatchObject({ webhookId: 'wh_9', eventId: 'ev_9' })
+    } finally {
+      env.FLATPAY_WEBHOOK_SECRET = previous
+    }
+  })
+
+  it('rejects a non-object body as malformed', async () => {
+    for (const body of [null, [], 5, 'x']) {
+      await expect(gateway().handleWebhook(body, {})).rejects.toBeInstanceOf(
+        InvalidWebhookPayloadError,
+      )
+    }
+  })
+
+  it('rejects a signed event with a non-string field as malformed, not with a TypeError', async () => {
+    const previous = env.FLATPAY_WEBHOOK_SECRET
+    env.FLATPAY_WEBHOOK_SECRET = secret
+    try {
+      const timestamp = '2026-12-16T12:00:00.000+00:00'
+      await expect(
+        gateway().handleWebhook(
+          { id: 'wh_1', timestamp, signature: sign(timestamp, 'wh_1'), event_type: 5 },
+          {},
+        ),
+      ).rejects.toBeInstanceOf(InvalidWebhookPayloadError)
+    } finally {
+      env.FLATPAY_WEBHOOK_SECRET = previous
+    }
+  })
+
+  it('refuses every webhook in production when the secret is unset', async () => {
+    const previousSecret = env.FLATPAY_WEBHOOK_SECRET
+    const previousNodeEnv = env.NODE_ENV
+    delete env.FLATPAY_WEBHOOK_SECRET
+    env.NODE_ENV = 'production'
+    try {
+      await expect(
+        gateway().handleWebhook({ id: 'wh_1', event_type: 'invoice_settled', invoice: '1' }, {}),
+      ).rejects.toThrow('FLATPAY_WEBHOOK_SECRET is not configured')
+    } finally {
+      env.FLATPAY_WEBHOOK_SECRET = previousSecret
+      env.NODE_ENV = previousNodeEnv
     }
   })
 })

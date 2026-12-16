@@ -3,14 +3,21 @@ import type { Payload } from 'payload'
 
 const log = createLogger('payment-events')
 
-/** True when this gateway event id has already been processed (audit item 7). */
+/**
+ * True when any of these dedupe keys has already been processed (audit item 7).
+ * Empty keys are ignored; with none left, nothing counts as processed.
+ */
 export async function findProcessedPaymentEvent(
   payload: Payload,
-  eventId: string,
+  keys: string | readonly (string | null | undefined)[],
 ): Promise<boolean> {
+  const list = (typeof keys === 'string' ? [keys] : keys).filter(
+    (key): key is string => typeof key === 'string' && key.length > 0,
+  )
+  if (list.length === 0) return false
   const existing = await payload.find({
     collection: 'payment-events',
-    where: { eventId: { equals: eventId } },
+    where: { eventId: { in: list } },
     limit: 1,
     depth: 0,
     pagination: false,
