@@ -145,6 +145,14 @@ function resolveQueryTimeoutMs(): number | undefined {
 
 const serverURL = resolvePayloadServerUrl()
 
+/**
+ * Largest accepted upload (audit SUPPLY-5). Vercel already caps request bodies
+ * at 4.5 MB; this gives a clear 413 instead of a truncated file elsewhere
+ * (local, self-hosted). Without abortOnLimit, busboy would silently truncate
+ * the file and Payload would store the cut-off image.
+ */
+export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024
+
 export default buildConfig({
   admin: {
     user: Users.slug,
@@ -183,6 +191,11 @@ export default buildConfig({
   globals: [Settings, About, Faq, Contact],
   ...(serverURL ? { serverURL } : {}),
   csrf: resolveCsrfOrigins(),
+  upload: {
+    limits: { fileSize: MAX_UPLOAD_BYTES },
+    abortOnLimit: true,
+    responseOnLimit: 'File too large: the maximum upload size is 10 MB.',
+  },
   editor: lexicalEditor(),
   secret: process.env.PAYLOAD_SECRET || '',
   typescript: {
