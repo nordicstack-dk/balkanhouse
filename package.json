@@ -52,7 +52,8 @@
     "react-dom": "19.2.9",
     "resend": "^6.17.2",
     "sharp": "0.35.6",
-    "svix": "^1.97.0"
+    "svix": "^1.97.0",
+    "xlsx": "file:vendor/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.1",
@@ -72,8 +73,7 @@
     "tsx": "4.22.4",
     "typescript": "6.0.3",
     "vite-tsconfig-paths": "6.0.5",
-    "vitest": "4.1.6",
-    "xlsx": "^0.18.5"
+    "vitest": "4.1.6"
   },
   "engines": {
     "node": "22.x || 24.x",
