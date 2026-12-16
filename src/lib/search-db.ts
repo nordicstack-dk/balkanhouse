@@ -2,7 +2,7 @@ import { routing } from '@/i18n/routing'
 import { PUBLISHED_STOCK_STATUSES } from '@/lib/contracts'
 
 import { getPayloadClient } from './payload'
-import { normalizeForSearch } from './search'
+import { SEARCH_LIMITS, normalizeForSearch, searchTokens } from './search'
 
 /**
  * Database-side product search: diacritic-insensitive and typo-tolerant,
@@ -42,8 +42,13 @@ export async function searchProductIds(
   locale: string,
   opts: { search: string; categoryId?: number; limit: number; offset: number },
 ): Promise<SearchIdResult> {
-  const normalized = normalizeForSearch(opts.search)
-  const tokens = normalized.split(/\s+/).filter(Boolean)
+  // Bounded here as well as at the page (security review INPUT-2): every token
+  // adds three bind parameters and per-row trigram work, so only a capped
+  // query with at most SEARCH_LIMITS.maxTokens distinct tokens reaches SQL.
+  const normalized = Array.from(normalizeForSearch(opts.search).trim())
+    .slice(0, SEARCH_LIMITS.maxQueryLength)
+    .join('')
+  const tokens = searchTokens(normalized)
   if (!tokens.length) return { ids: [], total: 0 }
 
   const pool = await getPool()
@@ -73,7 +78,7 @@ export async function searchProductIds(
   // All-substring flag ranks exact/partial matches above fuzzy-only ones.
   const substringAll = tokens.map((t) => `n_title LIKE ${param(`%${t}%`)}`).join(' AND ')
 
-  const fullQueryParam = param(normalized)
+  const fullQueryParam = param(tokens.join(' '))
 
   const cte = `
     WITH base AS (

@@ -4,6 +4,7 @@ import { useSearchParams } from 'next/navigation'
 import { useLocale, useTranslations } from 'next-intl'
 
 import { useRouter } from '@/i18n/navigation'
+import { SEARCH_LIMITS } from '@/lib/search'
 
 export function SearchBar() {
   const t = useTranslations('shop')
@@ -47,6 +48,7 @@ export function SearchBar() {
           key={q}
           type="search"
           name="q"
+          maxLength={SEARCH_LIMITS.maxQueryLength}
           defaultValue={q}
           placeholder={t('searchPlaceholder')}
           className="w-full rounded-full bg-paper py-2.5 pl-11 pr-4 text-sm text-text shadow-soft ring-1 ring-line outline-none transition-shadow duration-300 ease-glide placeholder:text-text-muted/60 focus:ring-2 focus:ring-burgundy"

@@ -4,6 +4,7 @@ import { getTranslations, setRequestLocale } from 'next-intl/server'
 import { ProductGrid } from '@/components/products/ProductGrid'
 import { Pagination } from '@/components/shop/Pagination'
 import { assertLocale } from '@/i18n/locale-guard'
+import { normalizePageParam, normalizeSearchParam } from '@/lib/search'
 import { localeAlternates } from '@/lib/seo'
 import {
   getActivePromotions,
@@ -12,7 +13,8 @@ import {
 
 type Props = {
   params: Promise<{ locale: string }>
-  searchParams: Promise<{ q?: string; page?: string }>
+  // Raw URL values: a repeated param arrives as an array (security review INPUT-2).
+  searchParams: Promise<{ q?: string | string[]; page?: string | string[] }>
 }
 
 // This page reads searchParams (?q=, ?page=) so it renders per request;
@@ -27,11 +29,12 @@ export async function generateMetadata({ params }: Pick<Props, 'params'>): Promi
 
 export default async function ShopPage({ params, searchParams }: Props) {
   const { locale: rawLocale } = await params
-  const { q, page: pageParam } = await searchParams
+  const { q: rawQuery, page: pageParam } = await searchParams
+  const q = normalizeSearchParam(rawQuery)
   const locale = assertLocale(rawLocale)
   setRequestLocale(locale)
 
-  const requestedPage = Math.max(1, parseInt(pageParam ?? '1', 10) || 1)
+  const requestedPage = normalizePageParam(pageParam)
 
   const [t, productsPage, promotions] = await Promise.all([
     getTranslations('shop'),
