@@ -125,7 +125,7 @@
     "orderNotFoundTitle": "Comanda nu a fost găsită",
     "orderNotFoundMessage": "Nu am găsit o comandă cu acest număr. Verifică linkul din emailul primit sau contactează-ne.",
     "priceUpdatedTitle": "Comanda a fost trimisă, cu un preț actualizat",
-    "priceUpdatedMessage": "Unele prețuri s-au schimbat de când ai adăugat produsele în coș. Totalul comenzii tale este {total}.",
+    "priceUpdatedMessage": "Unele prețuri s-au schimbat de când ai adăugat produsele în coș. Totalul comenzii tale este acum {total} (TVA inclus)",
     "priceUpdatedContinue": "Continuă",
     "confirmationTotal": "Total comandă",
     "confirmationEmail": "Confirmarea a fost trimisă la",

@@ -125,7 +125,7 @@
     "orderNotFoundTitle": "Order not found",
     "orderNotFoundMessage": "We could not find an order with this number. Check the link in your email or contact us.",
     "priceUpdatedTitle": "Your order was sent with an updated price",
-    "priceUpdatedMessage": "Some prices changed since you added the items to your cart. Your order total is {total}.",
+    "priceUpdatedMessage": "Some prices changed since you added the items to your cart. Your order total is now {total} (incl. VAT)",
     "priceUpdatedContinue": "Continue",
     "confirmationTotal": "Order total",
     "confirmationEmail": "Confirmation sent to",

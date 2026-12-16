@@ -265,7 +265,25 @@ Everything left on the shortlist needs your input or your accounts. Nothing belo
 13. **After deploying.** Check `curl -sI https://<prod-domain>/ro/produs/DOES-NOT-EXIST` and an unknown `/ro/shop/<slug>`: both should answer 404.
 14. **Database leftover.** The stray `order_placed` analytics row from the earlier verification is still there. Delete it, or let the 90-day retention remove it.
 
+## Browser check without production writes
+
+The items that had only been checked by markup were finally seen in the browser pane, at 375 × 812 and 1280 × 800. This ran against a dev server with `PAYLOAD_DISABLE_DB_PUSH=true` and the new `ANALYTICS_INGEST_DISABLED=true`.
+
+**The analytics switch (`8b229ad`).** It is kept as a permanent option for local runs, documented in `.env.example`. The collect route answers 204 before any database work: no event row, no daily salt, no purge. The server log showed the beacons arriving and being dropped, with no purge or salt activity. No order was submitted; the cart lived in the browser's localStorage only.
+
+**What was checked:**
+- **375 px, item 36.** No horizontal overflow. The header nav fits, with Contact ending at 365 px (it was clipped at 393). Categories are a chip row. The first product card starts at y = 374 (it was 658).
+- **1280 px.** The header and the category sidebar look as before.
+- **Cart and checkout.** "TVA inclus" shows next to the cart subtotal and the checkout total. The cart button reads "Continuă spre finalizare". With today's empty production Settings, checkout shows no delivery line and the submit button is enabled.
+- **Delivery and pickup preview.** Settings-dependent states were viewed through a temporary local preview page that was never committed. It used a 39 kr delivery price, a 400 kr threshold, and a pickup address and hours. The pickup details show under pickup. The delivery option shows "39,00 kr." and "Gratuit de la 400,00 kr.". The summary breaks down subtotal, delivery and total: 89,92 + 39,00 = 128,92; at 389,64 kr delivery is still charged.
+- **Price-updated notice.** Viewed at 375 px in ro and da.
+
+**Two small display bugs found and fixed:**
+- **`334dc89`** Over the free-delivery threshold, the summary silently dropped the delivery line. It now shows "Livrare: Gratuit / Gratis / Free".
+- **This commit:**
+  - The "price updated" notice read "123,45 kr.." with a double period; the sentence now ends "(TVA inclus)" / "(inkl. moms)" / "(incl. VAT)".
+  - The desktop gold marker on the active category chip is hidden below `md`, where it sat at the chip edge.
+
 ## Not done, or follow-ups noticed
 
-- **Not checked in a browser:** the 375 px header and category layout (item 36) was checked by markup only, because a browser visit fires the analytics beacon into production.
-- **Checkout "price updated" notice and the new VAT and free-delivery display** were not exercised in a browser, for the same reason; the server-side totals behind them are tested.
+- **Not seen in a browser:** the confirmation page VAT line and seller line. They need an existing order, and creating one would write to production. The VAT math and the paid-email lines are covered by tests.

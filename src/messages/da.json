@@ -125,7 +125,7 @@
     "orderNotFoundTitle": "Ordren blev ikke fundet",
     "orderNotFoundMessage": "Vi kunne ikke finde en ordre med dette nummer. Tjek linket i din e-mail, eller kontakt os.",
     "priceUpdatedTitle": "Din ordre er sendt med en opdateret pris",
-    "priceUpdatedMessage": "Nogle priser er ændret, siden du lagde varerne i kurven. Din ordre er på i alt {total}.",
+    "priceUpdatedMessage": "Nogle priser er ændret, siden du lagde varerne i kurven. Din ordre er nu på i alt {total} (inkl. moms)",
     "priceUpdatedContinue": "Fortsæt",
     "confirmationTotal": "Ordretotal",
     "confirmationEmail": "Bekræftelsen er sendt til",

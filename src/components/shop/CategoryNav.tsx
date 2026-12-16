@@ -28,7 +28,7 @@ const rowIdle = 'text-text/85 hover:bg-paper/70 hover:text-burgundy'
 function ActiveMark() {
   return (
     <span
-      className="absolute inset-y-2 left-0 w-[3px] rounded-full bg-gold"
+      className="absolute inset-y-2 left-0 hidden w-[3px] rounded-full bg-gold md:block"
       aria-hidden
     />
   )
