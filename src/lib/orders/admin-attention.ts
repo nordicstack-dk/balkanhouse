@@ -1,32 +1,60 @@
 import { ORDER_STATUS, type OrderStatus } from '@/lib/contracts'
 import { getPayloadClient } from '@/lib/payload'
+import type { Where } from 'payload'
+
+type BucketDefinition = {
+  key: string
+  label: string
+  action: string
+  where: Where
+  href: string
+}
+
+export function ordersListHref(status: OrderStatus): string {
+  return `/admin/collections/orders?where[status][equals]=${status}`
+}
 
 /**
- * Order states that wait on the shop, not on the customer. `awaiting_payment`
- * is deliberately absent: that one waits on the customer paying, so counting it
+ * Things that wait on the shop, not on the customer. `awaiting_payment` is
+ * deliberately absent: that one waits on the customer paying, so counting it
  * here would train the operator to ignore the panel.
  */
-const ACTIONABLE: { status: OrderStatus; label: string; action: string }[] = [
+const ACTIONABLE: BucketDefinition[] = [
   {
-    status: ORDER_STATUS.AWAITING_CONFIRMATION,
-    label: 'Awaiting confirmation',
-    action: 'Confirm, then send the payment link',
+    key: 'payment-alert',
+    label: 'Payment needs checking',
+    action: 'Amount mismatch or payment on a cancelled order — see the Payment tab',
+    // Set by the payment webhook / return path (audit items 1 and 3); the
+    // operator clears it after resolving.
+    where: {
+      and: [{ paymentAlert: { exists: true } }, { paymentAlert: { not_equals: '' } }],
+    },
+    href: '/admin/collections/orders?where[paymentAlert][exists]=true',
   },
   {
-    status: ORDER_STATUS.PAID,
+    key: ORDER_STATUS.AWAITING_CONFIRMATION,
+    label: 'Awaiting confirmation',
+    action: 'Confirm, then send the payment link',
+    where: { status: { equals: ORDER_STATUS.AWAITING_CONFIRMATION } },
+    href: ordersListHref(ORDER_STATUS.AWAITING_CONFIRMATION),
+  },
+  {
+    key: ORDER_STATUS.PAID,
     label: 'Paid — ready to ship',
     action: 'Dispatch, then mark as shipped',
+    where: { status: { equals: ORDER_STATUS.PAID } },
+    href: ordersListHref(ORDER_STATUS.PAID),
   },
 ]
 
 export type AttentionBucket = {
-  status: OrderStatus
+  key: string
   label: string
   action: string
   count: number
   /** Creation date of the longest-waiting order in this bucket. */
   oldestAt: string | null
-  /** Deep link into the orders list, pre-filtered to this status. */
+  /** Deep link into the orders list, pre-filtered to this bucket. */
   href: string
 }
 
@@ -35,35 +63,31 @@ export type OrdersAttention = {
   total: number
 }
 
-export function ordersListHref(status: OrderStatus): string {
-  return `/admin/collections/orders?where[status][equals]=${status}`
-}
-
 /**
  * One query per bucket: `find` with limit 1 sorted oldest-first yields both the
- * total and the longest-waiting order, so the panel costs two queries rather
- * than a count plus a lookup for each.
+ * total and the longest-waiting order, so the panel costs one query per bucket
+ * rather than a count plus a lookup for each.
  */
 export async function getOrdersNeedingAttention(): Promise<OrdersAttention> {
   const payload = await getPayloadClient()
 
   const buckets = await Promise.all(
-    ACTIONABLE.map(async ({ status, label, action }): Promise<AttentionBucket> => {
+    ACTIONABLE.map(async ({ key, label, action, where, href }): Promise<AttentionBucket> => {
       const result = await payload.find({
         collection: 'orders',
-        where: { status: { equals: status } },
+        where,
         sort: 'createdAt',
         limit: 1,
         depth: 0,
       })
 
       return {
-        status,
+        key,
         label,
         action,
         count: result.totalDocs,
         oldestAt: result.docs[0]?.createdAt ?? null,
-        href: ordersListHref(status),
+        href,
       }
     }),
   )

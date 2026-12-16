@@ -118,7 +118,9 @@
       "privacy_consent_required": "Accepter venligst samtykke til behandling af personoplysninger for at afgive ordren.",
       "unavailable_products": "Nogle varer i din kurv er ikke længere tilgængelige. Opdater kurven og prøv igen.",
       "server_error": "Der opstod en fejl. Prøv igen."
-    }
+    },
+    "orderNotFoundTitle": "Ordren blev ikke fundet",
+    "orderNotFoundMessage": "Vi kunne ikke finde en ordre med dette nummer. Tjek linket i din e-mail, eller kontakt os."
   },
   "about": {
     "title": "Om os",

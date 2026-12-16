@@ -75,6 +75,7 @@ export interface Config {
     orders: Order;
     customers: Customer;
     'order-emails': OrderEmail;
+    'payment-events': PaymentEvent;
     'analytics-events': AnalyticsEvent;
     'analytics-salts': AnalyticsSalt;
     'payload-kv': PayloadKv;
@@ -96,6 +97,7 @@ export interface Config {
     orders: OrdersSelect<false> | OrdersSelect<true>;
     customers: CustomersSelect<false> | CustomersSelect<true>;
     'order-emails': OrderEmailsSelect<false> | OrderEmailsSelect<true>;
+    'payment-events': PaymentEventsSelect<false> | PaymentEventsSelect<true>;
     'analytics-events': AnalyticsEventsSelect<false> | AnalyticsEventsSelect<true>;
     'analytics-salts': AnalyticsSaltsSelect<false> | AnalyticsSaltsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
@@ -431,6 +433,14 @@ export interface Order {
    */
   paymentLinkSentAt?: string | null;
   paidAt?: string | null;
+  /**
+   * Amount sent to Frisbii with the current payment link. Compared with the charged amount when the payment arrives.
+   */
+  paymentAmountDkk?: number | null;
+  /**
+   * Set automatically when a payment needs a human: the charged amount differs from the order, or a payment arrived for a cancelled order. Check Frisbii, resolve (refund or reinstate), then clear this field.
+   */
+  paymentAlert?: string | null;
   subtotalDkk: number;
   shippingCostDkk?: number | null;
   discountDkk?: number | null;
@@ -513,6 +523,24 @@ export interface OrderEmail {
    * Latest bounce/failure detail reported by Resend, if any.
    */
   lastError?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Processed Frisbii webhook events (deduplication log). Read-only.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payment-events".
+ */
+export interface PaymentEvent {
+  id: number;
+  eventId: string;
+  eventType?: string | null;
+  order?: (number | null) | Order;
+  /**
+   * What the webhook did: applied, or the reason it changed nothing.
+   */
+  outcome?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -641,6 +669,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'order-emails';
         value: number | OrderEmail;
+      } | null)
+    | ({
+        relationTo: 'payment-events';
+        value: number | PaymentEvent;
       } | null)
     | ({
         relationTo: 'analytics-events';
@@ -824,6 +856,8 @@ export interface OrdersSelect<T extends boolean = true> {
   paymentLinkUrl?: T;
   paymentLinkSentAt?: T;
   paidAt?: T;
+  paymentAmountDkk?: T;
+  paymentAlert?: T;
   subtotalDkk?: T;
   shippingCostDkk?: T;
   discountDkk?: T;
@@ -874,6 +908,18 @@ export interface OrderEmailsSelect<T extends boolean = true> {
   bouncedAt?: T;
   lastEventAt?: T;
   lastError?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payment-events_select".
+ */
+export interface PaymentEventsSelect<T extends boolean = true> {
+  eventId?: T;
+  eventType?: T;
+  order?: T;
+  outcome?: T;
   updatedAt?: T;
   createdAt?: T;
 }

@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto'
 
 import type {
   CancelPaymentSessionResult,
+  ChargeInfo,
   CreatePaymentLinkParams,
   CreatePaymentLinkResult,
   PaymentGateway,
@@ -35,6 +36,10 @@ export function isSuccessfulChargeState(state: string | null | undefined): boole
 
   const normalized = state.toLowerCase()
   return normalized === 'settled' || normalized === 'authorized'
+}
+
+export function isCancelledChargeState(state: string | null | undefined): boolean {
+  return state?.toLowerCase() === 'cancelled'
 }
 
 function getApiKey(): string {
@@ -83,10 +88,6 @@ async function fetchWithTimeout(
   }
 
   throw lastError
-}
-
-function toMinorUnits(amountDkk: number): number {
-  return Math.round(amountDkk * 100)
 }
 
 function sanitizeHandle(value: string): string {
@@ -154,26 +155,49 @@ function verifyWebhookSignature(
   throw new Error('Invalid Frisbii webhook signature')
 }
 
-function resolveWebhookStatus(eventType: string): PaymentWebhookStatus {
-  if (
-    eventType.includes('settled') ||
-    eventType.includes('authorized') ||
-    eventType.includes('captured') ||
-    eventType.includes('paid')
-  ) {
-    return 'paid'
-  }
+/** Frisbii events that mean money was secured for the charge. */
+const PAID_EVENTS = new Set(['invoice_authorized', 'invoice_settled'])
+/** Frisbii events that mean the charge is finally cancelled. */
+const CANCELLED_EVENTS = new Set(['invoice_cancelled'])
 
-  if (
-    eventType.includes('failed') ||
-    eventType.includes('expired') ||
-    eventType.includes('cancelled') ||
-    eventType.includes('canceled')
-  ) {
-    return 'cancelled'
-  }
-
+/**
+ * Map a Frisbii event type to the order transition it may trigger.
+ *
+ * Only exact event names are mapped (audit item 1). `invoice_failed` is NOT a
+ * cancellation: Frisbii documents that a failed charge "may later be
+ * authorized, settled, cancelled or fail again" with the same handle, so one
+ * declined card attempt must not cancel the order. It maps to `pending` (logged,
+ * no change). Everything else (refunds, reactivations, customer events) is
+ * `pending` as well. The resulting status is a trigger only: the charge state is
+ * confirmed with the gateway before anything is written (applyPaymentWebhook).
+ */
+export function resolveWebhookStatus(eventType: string): PaymentWebhookStatus {
+  const normalized = eventType.trim().toLowerCase()
+  if (PAID_EVENTS.has(normalized)) return 'paid'
+  if (CANCELLED_EVENTS.has(normalized)) return 'cancelled'
   return 'pending'
+}
+
+/**
+ * Frisbii retries a failing webhook for up to 3 days, so an event older than
+ * that (plus a day of margin for clock skew and slow retries) cannot be a
+ * legitimate delivery. This is a replay ceiling, not a freshness window: a
+ * ±5-minute limit would drop legitimate retries (audit item 16). Duplicates
+ * within the window are caught by event-id dedupe (item 7), and every state
+ * change is confirmed with the gateway anyway.
+ */
+export const WEBHOOK_MAX_AGE_MS = 4 * 24 * 60 * 60 * 1000
+
+export function isWebhookTooOld(timestamp: string | undefined, now: Date = new Date()): boolean {
+  if (!timestamp) return false
+  const sentAt = Date.parse(timestamp)
+  if (!Number.isFinite(sentAt)) return false
+  return now.getTime() - sentAt > WEBHOOK_MAX_AGE_MS
+}
+
+/** Convert DKK to øre without float drift (e.g. 1.005 → 101, not 100). */
+export function dkkToMinorUnits(amountDkk: number): number {
+  return Math.round(Number((amountDkk * 100).toFixed(4)))
 }
 
 export class FrisbiiPaymentGateway implements PaymentGateway {
@@ -194,10 +218,17 @@ export class FrisbiiPaymentGateway implements PaymentGateway {
     const handle = sanitizeHandle(String(params.orderId))
     const customerHandle = sanitizeHandle(params.customerEmail)
 
+    // TODO(owner decision, audit "settle" observation): this session is created
+    // without `settle`, which Frisbii defaults to false, so a successful payment
+    // is only AUTHORISED and must be captured within ~7 days or the money is
+    // never collected. Waiting on the owner to check the Frisbii dashboard (are
+    // paid orders `authorized` or `settled`?). If authorised only, either send
+    // `settle: true` here or add a capture step on paid → shipped. Deliberately
+    // left unchanged until then.
     const body = {
       order: {
         handle,
-        amount: toMinorUnits(params.amountDkk),
+        amount: dkkToMinorUnits(params.amountDkk),
         currency: params.currency,
         customer: {
           email: params.customerEmail,
@@ -301,11 +332,12 @@ export class FrisbiiPaymentGateway implements PaymentGateway {
       eventId: event.event_id,
       eventType: event.event_type,
       sessionId,
+      eventTimestamp: event.timestamp,
     }
   }
 
-  /** Verify charge state server-to-server (recommended on return URL). */
-  async getChargeState(orderHandle: string): Promise<string | null> {
+  /** Fetch the charge server-to-server (return URL, webhook confirmation, cron). */
+  async getCharge(orderHandle: string): Promise<ChargeInfo | null> {
     const apiKey = getApiKey()
     const handle = sanitizeHandle(orderHandle)
 
@@ -321,16 +353,28 @@ export class FrisbiiPaymentGateway implements PaymentGateway {
       { retries: 2 },
     )
 
-    if (!response.ok) {
-      console.warn('[frisbii] getChargeState failed', {
-        handle,
-        status: response.status,
-      })
+    if (response.status === 404) {
       return null
     }
 
-    const data = (await response.json()) as { state?: string }
-    return data.state ?? null
+    if (!response.ok) {
+      console.warn('[frisbii] getCharge failed', {
+        handle,
+        status: response.status,
+      })
+      throw new Error(`Frisbii getCharge failed (${response.status})`)
+    }
+
+    const data = (await response.json()) as {
+      state?: string
+      amount?: number
+      currency?: string
+    }
+    return {
+      state: (data.state ?? '').toLowerCase(),
+      amountMinor: typeof data.amount === 'number' ? data.amount : null,
+      currency: data.currency ?? null,
+    }
   }
 }
 

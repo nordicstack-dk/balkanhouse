@@ -1,0 +1,58 @@
+import type { CollectionConfig } from 'payload'
+
+/**
+ * Processed payment-gateway webhook events, one row per Frisbii `event_id`.
+ *
+ * Frisbii delivers webhooks at least once and retries a failing one for three
+ * days, and recommends storing the id of every processed webhook (audit item 7).
+ * The webhook route answers 200 without reprocessing when the id is already
+ * here. The row is written only after an event was processed successfully, so a
+ * failed attempt is still retried. The unique index makes two racing deliveries
+ * converge on one row.
+ *
+ * Written only by the server (local API). Admins can read it for support.
+ */
+export const PaymentEvents: CollectionConfig = {
+  slug: 'payment-events',
+  labels: {
+    singular: 'Payment event',
+    plural: 'Payment events',
+  },
+  admin: {
+    useAsTitle: 'eventId',
+    group: 'System',
+    defaultColumns: ['eventId', 'eventType', 'order', 'outcome', 'createdAt'],
+    description: 'Processed Frisbii webhook events (deduplication log). Read-only.',
+  },
+  access: {
+    read: ({ req }) => Boolean(req.user),
+    create: () => false,
+    update: () => false,
+    delete: () => false,
+  },
+  fields: [
+    {
+      name: 'eventId',
+      type: 'text',
+      required: true,
+      unique: true,
+      index: true,
+    },
+    {
+      name: 'eventType',
+      type: 'text',
+    },
+    {
+      name: 'order',
+      type: 'relationship',
+      relationTo: 'orders',
+    },
+    {
+      name: 'outcome',
+      type: 'text',
+      admin: {
+        description: 'What the webhook did: applied, or the reason it changed nothing.',
+      },
+    },
+  ],
+}

@@ -13,6 +13,7 @@ import { Customers } from './collections/Customers'
 import { Media } from './collections/Media'
 import { OrderEmails } from './collections/OrderEmails'
 import { Orders } from './collections/Orders'
+import { PaymentEvents } from './collections/PaymentEvents'
 import { Products } from './collections/Products'
 import { Promotions } from './collections/Promotions'
 import { Users } from './collections/Users'
@@ -80,6 +81,7 @@ export default buildConfig({
     Orders,
     Customers,
     OrderEmails,
+    PaymentEvents,
     AnalyticsEvents,
     AnalyticsSalts,
   ],

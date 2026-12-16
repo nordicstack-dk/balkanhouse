@@ -3,6 +3,7 @@ import { ORDER_STATUS } from '@/lib/contracts'
 import { verifyPaymentOnReturn } from '@/lib/orders/verify-payment-return'
 import { getPayloadClient } from '@/lib/payload'
 import { getTranslations, setRequestLocale } from 'next-intl/server'
+import { after } from 'next/server'
 
 import { Link } from '@/i18n/navigation'
 import type { Locale } from '@/i18n/routing'
@@ -23,6 +24,9 @@ export default async function CheckoutConfirmationPage({ params, searchParams }:
 
   const t = await getTranslations('checkout')
 
+  // 'unknown' = the lookup did not finish in time or failed; the order may well
+  // exist, so the customer sees the neutral received view (without analytics).
+  let lookup: 'found' | 'not_found' | 'unknown' = 'not_found'
   let paymentVerified = false
 
   if (orderNumber) {
@@ -35,15 +39,32 @@ export default async function CheckoutConfirmationPage({ params, searchParams }:
     // a slow or unavailable DB/gateway degrades to the order-received view
     // (the webhook, or a refresh, reconciles the paid status), instead of a
     // 500/504. A 12s race guarantees the page returns promptly regardless.
-    try {
+    //
+    // The Payload client is obtained inside the raced work (a cold start counts
+    // against the 12 s), and the whole chain is registered with after() so the
+    // platform keeps the function alive until it finishes, including the paid
+    // email it may send, even when the race returns first (audit item 20).
+    const verificationPromise = (async () => {
       const payload = await getPayloadClient()
+      return verifyPaymentOnReturn(payload, orderNumber)
+    })()
+    try {
+      after(verificationPromise.catch(() => null))
+    } catch {
+      // No request scope (should not happen in a page); the race still runs.
+    }
+
+    lookup = 'unknown'
+    try {
       const verification = await Promise.race([
-        verifyPaymentOnReturn(payload, orderNumber),
+        verificationPromise,
         new Promise<null>((resolve) => setTimeout(() => resolve(null), 12_000)),
       ])
-      paymentVerified =
-        !!verification &&
-        (verification.applied || verification.order?.status === ORDER_STATUS.PAID)
+      if (verification) {
+        lookup = verification.order ? 'found' : 'not_found'
+        paymentVerified =
+          verification.applied || verification.order?.status === ORDER_STATUS.PAID
+      }
     } catch (err) {
       console.error('[confirmation] payment verification failed; showing received state', err)
     }
@@ -51,11 +72,29 @@ export default async function CheckoutConfirmationPage({ params, searchParams }:
 
   const isPaymentConfirmation = paymentVerified
 
+  if (lookup === 'not_found') {
+    // Never echo an arbitrary ?order= value or count it as a sale (audit item 14).
+    return (
+      <div className="rounded-shell mx-auto max-w-lg bg-paper p-10 text-center shadow-lift ring-1 ring-line/60">
+        <h1 className="text-3xl font-bold text-text">{t('orderNotFoundTitle')}</h1>
+        <p className="mx-auto mt-4 max-w-sm leading-relaxed text-text-muted">
+          {t('orderNotFoundMessage')}
+        </p>
+        <Link
+          href="/shop"
+          className="mt-8 inline-flex items-center rounded-full bg-burgundy px-7 py-3 font-semibold text-cream shadow-soft transition-all duration-500 ease-glide hover:bg-burgundy-dark hover:shadow-lift"
+        >
+          {t('backToShop')}
+        </Link>
+      </div>
+    )
+  }
+
   return (
     <div className="rounded-shell mx-auto max-w-lg bg-paper p-10 text-center shadow-lift ring-1 ring-line/60">
-      {/* Closes the analytics funnel. Only fires when an order number is
-          present, so a bare /confirmation visit is not counted as a sale. */}
-      {orderNumber && <OrderPlacedTracker />}
+      {/* Closes the analytics funnel. Only fires for an order that exists, so a
+          made-up ?order= value is not counted as a sale (audit item 14). */}
+      {lookup === 'found' && <OrderPlacedTracker />}
       {/* Drawn check in its own well — the ✓ glyph rendered at a different weight
           and baseline in every font that happened to serve it. */}
       <div

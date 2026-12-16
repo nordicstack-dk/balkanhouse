@@ -69,7 +69,8 @@ export async function verifyPaymentOnReturn(
 
   const gateway = getPaymentGateway()
   const chargeHandle = orderHandleFromId(order.id)
-  const chargeState = await gateway.getChargeState(chargeHandle)
+  const charge = await gateway.getCharge(chargeHandle)
+  const chargeState = charge?.state ?? null
 
   log.info('charge verification', {
     orderId: order.id,
@@ -78,7 +79,7 @@ export async function verifyPaymentOnReturn(
     chargeState,
   })
 
-  if (!isSuccessfulChargeState(chargeState)) {
+  if (!charge || !isSuccessfulChargeState(chargeState)) {
     log.info('charge not paid', {
       orderId: order.id,
       orderNumber: order.orderNumber,
@@ -87,12 +88,16 @@ export async function verifyPaymentOnReturn(
     return { order, applied: false, reason: 'charge_not_paid' }
   }
 
-  const outcome = await applyPaymentWebhook(payload, {
-    orderId: chargeHandle,
-    paymentReference: order.paymentReference ?? chargeHandle,
-    status: 'paid',
-    eventType: 'return_url_verification',
-  })
+  const outcome = await applyPaymentWebhook(
+    payload,
+    {
+      orderId: chargeHandle,
+      paymentReference: order.paymentReference ?? chargeHandle,
+      status: 'paid',
+      eventType: 'return_url_verification',
+    },
+    { charge },
+  )
 
   if (!outcome.applied) {
     // already_applied means a concurrent webhook won the race — that's success,

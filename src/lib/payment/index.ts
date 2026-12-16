@@ -19,6 +19,7 @@ export function getPaymentGateway(): PaymentGateway {
 
 export type {
   CancelPaymentSessionResult,
+  ChargeInfo,
   CreatePaymentLinkParams,
   CreatePaymentLinkResult,
   PaymentGateway,

@@ -21,7 +21,8 @@ Verdict key: **Confirmed** = the claim holds as written. **Partly confirmed** = 
 
 ## A. Money and order integrity
 
-- [ ] 1. Failed card attempt cancels the order, a later successful payment is dropped, and a late cancel event can cancel a shipped order
+- [x] 1. Failed card attempt cancels the order, a later successful payment is dropped, and a late cancel event can cancel a shipped order
+  - **Fixed in batch 1**, exact event mapping (`invoice_failed` no longer cancels), every webhook confirmed with `getCharge`, webhook cancel only for `awaiting_payment` with a matching session, paid/shipped protected, a payment on a cancelled order sets `paymentAlert` (attention panel). Which events are subscribed in Frisbii is still for the owner to check.
   - **Verdict:** Confirmed.
   - **Severity:** High (keep).
   - **Evidence:**
@@ -56,6 +57,7 @@ Verdict key: **Confirmed** = the claim holds as written. **Partly confirmed** = 
     - Depends on item 6 (transition table) and touches the same `Orders.ts` hook (batch 2).
 
 - [ ] 3. Totals stay editable while a payment link is live, and the charged amount is never compared with the order
+  - **Partly fixed in batch 1**: `getCharge` returns the amount; a mismatch with `paymentAmountDkk` (or `totalDkk`) sets `paymentAlert` and the order is still marked paid. Remaining: the lock while a link is live and storing `paymentAmountDkk` (batch 2).
   - **Verdict:** Confirmed.
   - **Severity:** Medium (keep).
   - **Evidence:**
@@ -82,7 +84,8 @@ Verdict key: **Confirmed** = the claim holds as written. **Partly confirmed** = 
     - On gateway failure, release the claim and return 502.
     - Batch 2.
 
-- [ ] 5. Cancel-link is not conditional on `awaiting_payment`, and neither cancel-link nor the expiry cron checks the gateway charge state
+- [x] 5. Cancel-link is not conditional on `awaiting_payment`, and neither cancel-link nor the expiry cron checks the gateway charge state
+  - **Fixed in batch 1**, cancel-link and the expiry cron call `getCharge` first and record a payment instead of cancelling; cancel-link updates only while `awaiting_payment` (409 otherwise).
   - **Verdict:** Confirmed.
   - **Severity:** Medium (keep).
   - **Evidence:**
@@ -111,7 +114,8 @@ Verdict key: **Confirmed** = the claim holds as written. **Partly confirmed** = 
     - To make the lock visible, remove the field-level `access.update` and rely on the `beforeChange` assert, which throws. Also set `admin.readOnly` with a condition so the form shows the fields as locked.
     - Batch 2.
 
-- [ ] 7. Webhook event ids are not deduplicated
+- [x] 7. Webhook event ids are not deduplicated
+  - **Fixed in batch 1**, new `payment-events` collection with a unique `eventId`; a processed event id answers 200 without reprocessing; recorded only after success.
   - **Verdict:** Confirmed.
   - **Severity:** Medium (keep). It drops to Low once item 1's fix restricts cancellation.
   - **Evidence:**
@@ -217,7 +221,8 @@ Verdict key: **Confirmed** = the claim holds as written. **Partly confirmed** = 
     - Key the in-app limiter on IP only, not IP+UA.
     - Needs the owner's Vercel plan and Firewall access, plus a Turnstile site key. Batch 7.
 
-- [ ] 14. Confirmation page renders success and fires `order_placed` for any `?order=` value
+- [x] 14. Confirmation page renders success and fires `order_placed` for any `?order=` value
+  - **Fixed in batch 1**, success view and `order_placed` only for an order that exists; otherwise "order not found" without echoing the value. Rate limiting stays with item 13.
   - **Verdict:** Confirmed.
   - **Severity:** Medium → **Low**. It leaks no data. The impact is fake funnel conversions and one database read per hit; Frisbii is called only for real `awaiting_payment` orders.
   - **Evidence:**
@@ -246,6 +251,7 @@ Verdict key: **Confirmed** = the claim holds as written. **Partly confirmed** = 
     - Batch 7.
 
 - [ ] 16. Webhook `paid` is not confirmed with `getChargeState` or the amount, and there is no timestamp tolerance; no boot-time failure when `RESEND_FROM_EMAIL` or `BLOB_READ_WRITE_TOKEN` is missing
+  - **Partly fixed in batch 1**: webhook state confirmed with `getCharge` plus the amount check; events older than 4 days (Frisbii retries for 3) are ignored with 200. Remaining: the Blob boot check and the Resend warning (batch 5a).
   - **Verdict:** Partly confirmed. The webhook part is confirmed. The boot-check part is confirmed in code, but its proposed fix **conflicts with the owner's decision on Resend**.
   - **Severity:** Low for the webhook part (it needs a captured signed event). Medium for the Blob part.
   - **Evidence:**
@@ -313,7 +319,8 @@ Verdict key: **Confirmed** = the claim holds as written. **Partly confirmed** = 
     - Add `replyTo` with the Settings contact email. It works even with the test sender.
     - Batch 5b.
 
-- [ ] 20. The paid email on the return path can be frozen after the 12 s race
+- [x] 20. The paid email on the return path can be frozen after the 12 s race
+  - **Fixed in batch 1**, the confirmation page gets the Payload client inside the 12 s race and registers the whole verification (including the paid email) with `after()`, so the platform keeps it alive after the response.
   - **Verdict:** Confirmed.
   - **Severity:** Medium → **Low**. It needs commit and send to straddle a 12 s or 20 s boundary. A slow DB or Frisbii call before the send also triggers it.
   - **Evidence:**

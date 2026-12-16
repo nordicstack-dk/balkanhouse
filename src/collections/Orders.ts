@@ -394,6 +394,24 @@ export const Orders: CollectionConfig = {
                 },
               },
             },
+            {
+              name: 'paymentAmountDkk',
+              type: 'number',
+              min: 0,
+              admin: {
+                readOnly: true,
+                description:
+                  'Amount sent to Frisbii with the current payment link. Compared with the charged amount when the payment arrives.',
+              },
+            },
+            {
+              name: 'paymentAlert',
+              type: 'textarea',
+              admin: {
+                description:
+                  'Set automatically when a payment needs a human: the charged amount differs from the order, or a payment arrived for a cancelled order. Check Frisbii, resolve (refund or reinstate), then clear this field.',
+              },
+            },
           ],
         },
         {

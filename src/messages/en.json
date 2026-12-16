@@ -118,7 +118,9 @@
       "privacy_consent_required": "Please accept the privacy consent to place your order.",
       "unavailable_products": "Some products in your cart are no longer available. Please update your cart and try again.",
       "server_error": "Something went wrong. Please try again."
-    }
+    },
+    "orderNotFoundTitle": "Order not found",
+    "orderNotFoundMessage": "We could not find an order with this number. Check the link in your email or contact us."
   },
   "about": {
     "title": "About us",

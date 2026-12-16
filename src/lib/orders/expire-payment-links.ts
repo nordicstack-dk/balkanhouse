@@ -1,7 +1,11 @@
 import { ORDER_STATUS } from '@/lib/contracts'
 import { sendOrderCancelled } from '@/lib/email/send-order-email'
 import { createLogger } from '@/lib/log'
+import { applyPaymentWebhook } from '@/lib/orders/apply-payment-webhook'
 import { cancelOrderPaymentSession } from '@/lib/orders/cancel-payment-link'
+import { getPaymentGateway } from '@/lib/payment'
+import { isSuccessfulChargeState, orderHandleFromId } from '@/lib/payment/frisbii'
+import type { ChargeInfo } from '@/lib/payment/types'
 import { getPayloadClient } from '@/lib/payload'
 import type { Payload } from 'payload'
 import type { Order } from '@/payload-types'
@@ -89,6 +93,41 @@ async function expireOneOrder(
     return { kind: 'noop' }
   }
 
+  // A paid order whose webhook was missed, and whose customer never came back
+  // to the confirmation page, must be recorded as paid, not cancelled
+  // (audit item 5). Ask the gateway first.
+  const chargeHandle = orderHandleFromId(fresh.id)
+  let charge: ChargeInfo | null
+  try {
+    charge = await getPaymentGateway().getCharge(chargeHandle)
+  } catch (err) {
+    const error = err instanceof Error ? err.message : String(err)
+    log.error('charge check failed; order left for the next run', {
+      orderNumber: order.orderNumber,
+      error,
+    })
+    return { kind: 'skipped', orderNumber: order.orderNumber, error }
+  }
+
+  if (charge && isSuccessfulChargeState(charge.state)) {
+    const outcome = await applyPaymentWebhook(
+      payload,
+      {
+        orderId: chargeHandle,
+        paymentReference: fresh.paymentReference ?? chargeHandle,
+        status: 'paid',
+        eventType: 'expiry_charge_check',
+      },
+      { charge },
+    )
+    log.warn('payment found during expiry; marked paid instead of cancelled', {
+      orderNumber: order.orderNumber,
+      chargeState: charge.state,
+      outcome,
+    })
+    return { kind: 'noop' }
+  }
+
   const sessionResult = await cancelOrderPaymentSession(fresh)
   if (!sessionResult.ok) {
     log.error('session cancel failed', {
@@ -114,7 +153,7 @@ async function expireOneOrder(
       paymentReference: null,
       paymentLinkSentAt: null,
     },
-    context: { skipStatusEmail: true },
+    context: { skipStatusEmail: true, systemTransition: true },
   })
 
   const cancelled = cancelResult.docs[0] as Order | undefined

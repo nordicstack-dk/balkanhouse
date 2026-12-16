@@ -118,7 +118,9 @@
       "privacy_consent_required": "Acceptă consimțământul privind datele personale pentru a plasa comanda.",
       "unavailable_products": "Unele produse din coș nu mai sunt disponibile. Actualizează coșul și încearcă din nou.",
       "server_error": "A apărut o eroare. Încearcă din nou."
-    }
+    },
+    "orderNotFoundTitle": "Comanda nu a fost găsită",
+    "orderNotFoundMessage": "Nu am găsit o comandă cu acest număr. Verifică linkul din emailul primit sau contactează-ne."
   },
   "about": {
     "title": "Despre noi",

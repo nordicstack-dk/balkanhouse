@@ -21,6 +21,20 @@ export interface PaymentWebhookResult {
   eventType?: string
   /** Charge session id from Frisbii (`payment_method_reference`). */
   sessionId?: string
+  /** Event creation time as sent by the gateway (ISO 8601), when present. */
+  eventTimestamp?: string
+}
+
+/**
+ * A charge as the gateway reports it server-to-server. Used to confirm what a
+ * webhook claims before acting on it (audit items 1, 3 and 16).
+ */
+export interface ChargeInfo {
+  /** Gateway charge state, lower-cased (`authorized`, `settled`, `failed`, `cancelled`, …). */
+  state: string
+  /** Charged amount in minor units (øre), when the gateway reports it. */
+  amountMinor: number | null
+  currency: string | null
 }
 
 export type CancelPaymentSessionResult =
@@ -33,5 +47,9 @@ export interface PaymentGateway {
   /** Invalidates a checkout session so the payment link can no longer be used. */
   cancelPaymentSession(sessionId: string): Promise<CancelPaymentSessionResult>
   handleWebhook(body: unknown, headers: Record<string, string>): Promise<PaymentWebhookResult>
-  getChargeState(orderHandle: string): Promise<string | null>
+  /**
+   * Fetch the charge for an order handle. Resolves `null` when the gateway has
+   * no such charge (404); throws on any other failure so callers can retry.
+   */
+  getCharge(orderHandle: string): Promise<ChargeInfo | null>
 }

@@ -120,12 +120,12 @@ export async function OrdersAttentionPanel() {
       </h2>
       <p style={mutedText}>
         {total > 0
-          ? 'Waiting on the shop, not on the customer. Each tile opens the orders list filtered to that status.'
+          ? 'Waiting on the shop, not on the customer. Each tile opens the orders list filtered to it.'
           : 'Everything is either shipped or waiting on a customer payment.'}
       </p>
       <ul style={rowList}>
         {buckets.map((bucket) => (
-          <Bucket key={bucket.status} bucket={bucket} />
+          <Bucket key={bucket.key} bucket={bucket} />
         ))}
       </ul>
     </section>
@@ -156,7 +156,7 @@ export async function OrdersAttentionBanner() {
           .map((bucket) => {
             const waiting = waitingFor(bucket.oldestAt)
             return (
-              <li key={bucket.status} style={{ display: 'flex', flex: '1 1 240px', minWidth: 0 }}>
+              <li key={bucket.key} style={{ display: 'flex', flex: '1 1 240px', minWidth: 0 }}>
                 <a href={bucket.href} style={{ ...row, borderColor: GOLD, padding: '10px 14px' }}>
                   <span style={{ ...countStyle, fontSize: '1.25rem', color: BURGUNDY }}>
                     {bucket.count}
