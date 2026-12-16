@@ -18,7 +18,18 @@ export const dynamic = 'force-dynamic'
 
 const NO_CONTENT = { status: 204 } as const
 
+/**
+ * Kill switch: ANALYTICS_INGEST_DISABLED=true drops every beacon before any
+ * database work (no event row, no daily salt, no traffic-triggered purge).
+ * Meant for local runs whose .env points at a real database, so browsing the
+ * storefront there writes nothing.
+ */
+function analyticsIngestDisabled(): boolean {
+  return process.env.ANALYTICS_INGEST_DISABLED === 'true'
+}
+
 export async function POST(request: Request): Promise<Response> {
+  if (analyticsIngestDisabled()) return new Response(null, NO_CONTENT)
   try {
     const siteHost = new URL(request.url).hostname
 
