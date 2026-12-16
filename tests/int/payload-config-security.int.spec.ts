@@ -1,8 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { resolveCsrfOrigins, resolvePayloadServerUrl } from '@/payload.config'
+import {
+  PAYLOAD_SECRET_PLACEHOLDER,
+  checkProductionEnv,
+  resolveCsrfOrigins,
+  resolvePayloadServerUrl,
+} from '@/payload.config'
 
-// Payload config hardening: csrf allowlist and serverURL (AUTHZ-4 / SUPPLY-7).
+// Payload config hardening: csrf allowlist and serverURL (AUTHZ-4 / SUPPLY-7),
+// production boot checks (SUPPLY-10).
 
 afterEach(() => {
   vi.unstubAllEnvs()
@@ -97,5 +103,54 @@ describe('resolvePayloadServerUrl', () => {
     vi.stubEnv('VERCEL_ENV', '')
     vi.stubEnv('NEXT_PUBLIC_SERVER_URL', 'http://localhost:3000')
     expect(resolvePayloadServerUrl()).toBeUndefined()
+  })
+})
+
+describe('checkProductionEnv (SUPPLY-10)', () => {
+  function production(secret: string | undefined) {
+    clearVercel()
+    vi.stubEnv('NODE_ENV', 'production')
+    vi.stubEnv('NEXT_PHASE', '')
+    vi.stubEnv('CRON_SECRET', 'c'.repeat(40))
+    vi.stubEnv('FLATPAY_WEBHOOK_SECRET', 'set')
+    vi.stubEnv('RESEND_WEBHOOK_SECRET', 'set')
+    vi.stubEnv('RESEND_FROM_EMAIL', 'Shop <orders@shop.example>')
+    vi.stubEnv('PAYLOAD_SECRET', secret as string)
+  }
+
+  it('refuses a short PAYLOAD_SECRET in production', () => {
+    production('too-short-secret')
+    expect(() => checkProductionEnv()).toThrow(/PAYLOAD_SECRET/)
+    production('')
+    expect(() => checkProductionEnv()).toThrow(/PAYLOAD_SECRET/)
+  })
+
+  it('refuses the .env.example placeholder (which is exactly 32 characters)', () => {
+    expect(PAYLOAD_SECRET_PLACEHOLDER).toHaveLength(32)
+    production(PAYLOAD_SECRET_PLACEHOLDER)
+    expect(() => checkProductionEnv()).toThrow(/placeholder/)
+  })
+
+  it('accepts a long random secret', () => {
+    production('x9Qe7Lr2Vb5Nm8Kc1Zt4Hy6Wd3Fs0Gp-Ja_Ub7Ro2Ei5Tl')
+    expect(() => checkProductionEnv()).not.toThrow()
+  })
+
+  it('does not check secrets during next build or outside production', () => {
+    production('short')
+    vi.stubEnv('NEXT_PHASE', 'phase-production-build')
+    expect(() => checkProductionEnv()).not.toThrow()
+    production('short')
+    vi.stubEnv('NODE_ENV', 'development')
+    expect(() => checkProductionEnv()).not.toThrow()
+  })
+
+  it('only warns about a missing CRON_SECRET', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    production('x9Qe7Lr2Vb5Nm8Kc1Zt4Hy6Wd3Fs0Gp-Ja_Ub7Ro2Ei5Tl')
+    vi.stubEnv('CRON_SECRET', '')
+    expect(() => checkProductionEnv()).not.toThrow()
+    expect(warn.mock.calls.some(([m]) => String(m).includes('CRON_SECRET'))).toBe(true)
+    warn.mockRestore()
   })
 })
