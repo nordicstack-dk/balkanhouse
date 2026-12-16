@@ -144,11 +144,15 @@ function sanitizeDuration(value: unknown): number | null {
  * Product pages are the busiest route on the shop, and each view would
  * otherwise cost a lookup just to attach a foreign key. SKUs are stable, so a
  * long TTL is safe; a miss simply stores the view without a product link.
+ *
+ * Returns the product id, null when no product has that SKU, or undefined when
+ * the lookup itself failed (e.g. a transient database error); the caller
+ * decides what that means for its event type and logs the outcome.
  */
 const SKU_TTL_MS = 10 * 60 * 1000
 const skuCache = new Map<string, { id: number | null; expiresAt: number }>()
 
-async function resolveProductId(sku: string | null): Promise<number | null> {
+async function resolveProductId(sku: string | null): Promise<number | null | undefined> {
   if (!sku) return null
 
   const now = Date.now()
@@ -172,8 +176,8 @@ async function resolveProductId(sku: string | null): Promise<number | null> {
     evictOldest(skuCache, MAX_SKU_CACHE_ENTRIES)
     return typeof id === 'number' ? id : null
   } catch (err) {
-    log.warn('product lookup failed; storing event without product link', { err })
-    return null
+    log.warn('product lookup failed', { err })
+    return undefined
   }
 }
 
@@ -281,8 +285,17 @@ export async function ingest(
     // every stored one counts against a real catalogue entry. What remains
     // forgeable (real SKUs, many IPs) is bounded by the per-IP limiter above
     // and by an edge rate limit on this route.
-    if (input.type === ANALYTICS_EVENT.ADD_TO_CART && productId === null) {
-      return { stored: false, reason: 'invalid' }
+    if (input.type === ANALYTICS_EVENT.ADD_TO_CART) {
+      if (productId === undefined) {
+        // Lookup failed (transient DB error): the SKU cannot be verified, so
+        // the event is dropped rather than stored unverified. Analytics only;
+        // a blip under-counts add-to-cart slightly (review REV-5).
+        log.warn('add_to_cart dropped: product lookup failed, SKU not verified')
+        return { stored: false, reason: 'error' }
+      }
+      if (productId === null) return { stored: false, reason: 'invalid' }
+    } else if (productId === undefined) {
+      log.warn('storing event without product link: product lookup failed')
     }
 
     const payload = await getPayloadClient()
@@ -301,7 +314,7 @@ export async function ingest(
         path,
         pageType,
         locale,
-        product: productId,
+        product: productId ?? null,
         referrerHost: referrerHost(input.referrer, siteHost),
         country: country(headers),
         deviceType: deviceTypeFromUserAgent(userAgent),
