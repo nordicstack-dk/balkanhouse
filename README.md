@@ -64,9 +64,12 @@ TEST_DATABASE_URL=postgresql://...
 TEST_DATABASE_PUSH=true
 ```
 
-Vitest and Playwright refuse to start without it, or when it names the same
-database as `.env`. `TEST_DATABASE_URL=none` runs pure unit tests with no
-database. The e2e admin user gets a random password per run.
+- `pnpm test:int` — unit specs (`tests/int`, mocked Payload). No database
+  needed: the run points `DATABASE_URL` at an unreachable placeholder. CI
+  (`.github/workflows/ci.yml`) runs typecheck, lint and these.
+- `pnpm test:db` (`tests/db`) and `pnpm test:e2e` refuse to start without
+  `TEST_DATABASE_URL`, or when it names the same database as `.env`. The e2e
+  admin user gets a random password per run.
 
 ## Stack notes
 

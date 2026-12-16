@@ -634,8 +634,8 @@ Verdict key: **Confirmed** = the claim holds as written. **Partly confirmed** = 
     - Restrict user management and the admin routes to `owner`.
     - Do it before a second account is created. Touches `Users.ts`, which batch 7 also edits, so sequence after it.
 
-- [ ] 41. No unit tests for `createOrder`, webhook mapping, the cron, or a 403 regression on `/api/orders`; no CI
-  - **Partly addressed alongside batches 1–9**: new spec files for the webhook mapping and apply logic, the transition table, the payment-link claim, `createOrder` (limits, no-overwrite, delivery price), email failure rows, import, promotions/money, the analytics limiter and the test-DB guard; `api.int.spec.ts` now checks anonymous 403s. They were executed here with a small Vitest-compatible shim under `tsx` (Vitest cannot start in this worktree). Remaining: an `expirePaymentLinks` test (it needs dependency injection) and a GitHub Actions workflow once a test database exists.
+- [x] 41. No unit tests for `createOrder`, webhook mapping, the cron, or a 403 regression on `/api/orders`; no CI
+  - **Partly addressed alongside batches 1–9**: new spec files for the webhook mapping and apply logic, the transition table, the payment-link claim, `createOrder` (limits, no-overwrite, delivery price), email failure rows, import, promotions/money, the analytics limiter and the test-DB guard; `api.int.spec.ts` now checks anonymous 403s. They were executed here with a small Vitest-compatible shim under `tsx` (Vitest cannot start in this worktree). Batch 10b: `expirePaymentLinks` takes injected Payload, gateway and clock and has its own spec; `.github/workflows/ci.yml` runs typecheck, lint and the unit specs on Node 22. The unit config needs no database (DATABASE_URL forced to an unreachable placeholder); `pnpm test:db` (the 403 spec, moved to `tests/db`) and e2e still refuse without `TEST_DATABASE_URL`. The CI run itself is unverified until pushed: real Vitest cannot start on this machine.
   - **Verdict:** Confirmed.
   - **Severity:** Medium (keep).
   - **Evidence:**

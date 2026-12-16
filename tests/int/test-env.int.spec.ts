@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 
-import { applyTestDatabaseEnv } from '../helpers/test-env'
+import { applyTestDatabaseEnv, applyUnitTestEnv, NO_DATABASE } from '../helpers/test-env'
 
 // Guards the guard (audit item 18). Each case sets env vars, runs the guard and
 // restores them. Env files are not read here, so a local test.env.local
@@ -54,10 +54,17 @@ describe('applyTestDatabaseEnv', () => {
     )
   })
 
-  it('TEST_DATABASE_URL=none runs with an unreachable placeholder', () => {
+  it('refuses TEST_DATABASE_URL=none for database-backed runs', () => {
     withEnv({ DATABASE_URL: PROD, TEST_DATABASE_URL: 'none' }, () => {
-      applyTestDatabaseEnv({ loadFiles: false })
-      expect(process.env.DATABASE_URL).toMatch(/127\.0\.0\.1:1/)
+      expect(() => applyTestDatabaseEnv({ loadFiles: false })).toThrow('TEST_DATABASE_URL is not set')
+    })
+  })
+
+  it('unit mode needs no test database and never keeps the real DATABASE_URL', () => {
+    withEnv({ DATABASE_URL: PROD, TEST_DATABASE_URL: undefined, PAYLOAD_DISABLE_DB_PUSH: 'false' }, () => {
+      applyUnitTestEnv()
+      expect(process.env.DATABASE_URL).toBe(NO_DATABASE)
+      expect(process.env.PAYLOAD_DISABLE_DB_PUSH).toBe('true')
     })
   })
 })

@@ -1,7 +1,7 @@
 import { ORDER_STATUS } from '@/lib/contracts'
 import { createLogger } from '@/lib/log'
 import { applyPaymentWebhook } from '@/lib/orders/apply-payment-webhook'
-import { getPaymentGateway } from '@/lib/payment'
+import { getPaymentGateway, type PaymentGateway } from '@/lib/payment'
 import { isSuccessfulChargeState, orderHandleFromId } from '@/lib/payment/frisbii'
 import type { ChargeInfo } from '@/lib/payment/types'
 import { getPayloadClient } from '@/lib/payload'
@@ -26,13 +26,13 @@ export type CancelOrderPaymentSessionResult =
  */
 export async function cancelOrderPaymentSession(
   order: Order,
+  gateway: PaymentGateway = getPaymentGateway(),
 ): Promise<CancelOrderPaymentSessionResult> {
   const sessionId = order.paymentReference?.trim()
   if (!sessionId) {
     return { ok: true, sessionCancelled: false, sessionNotFound: false }
   }
 
-  const gateway = getPaymentGateway()
   const cancelResult = await gateway.cancelPaymentSession(sessionId)
 
   if (cancelResult.ok) {

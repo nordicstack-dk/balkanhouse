@@ -3,7 +3,7 @@ import { sendOrderCancelled } from '@/lib/email/send-order-email'
 import { createLogger } from '@/lib/log'
 import { applyPaymentWebhook } from '@/lib/orders/apply-payment-webhook'
 import { cancelOrderPaymentSession } from '@/lib/orders/cancel-payment-link'
-import { getPaymentGateway } from '@/lib/payment'
+import { getPaymentGateway, type PaymentGateway } from '@/lib/payment'
 import { isSuccessfulChargeState, orderHandleFromId } from '@/lib/payment/frisbii'
 import type { ChargeInfo } from '@/lib/payment/types'
 import { getPayloadClient } from '@/lib/payload'
@@ -68,9 +68,18 @@ async function mapWithConcurrency<T, R>(
   return results
 }
 
+/** Injection points for tests; production uses the real Payload client and gateway. */
+export type ExpirePaymentLinksDeps = {
+  payload?: Payload
+  gateway?: PaymentGateway
+  /** Clock for the expiry cutoff (the time budget always uses the real clock). */
+  now?: () => Date
+}
+
 async function expireOneOrder(
   payload: Payload,
   order: Order,
+  gateway: PaymentGateway,
 ): Promise<OrderOutcome> {
   // Re-read the order right before mutating it. The batch snapshot can be stale —
   // a customer may have paid since — and an unconditional cancel would clobber a
@@ -99,7 +108,7 @@ async function expireOneOrder(
   const chargeHandle = orderHandleFromId(fresh.id)
   let charge: ChargeInfo | null
   try {
-    charge = await getPaymentGateway().getCharge(chargeHandle)
+    charge = await gateway.getCharge(chargeHandle)
   } catch (err) {
     const error = err instanceof Error ? err.message : String(err)
     log.error('charge check failed; order left for the next run', {
@@ -128,7 +137,7 @@ async function expireOneOrder(
     return { kind: 'noop' }
   }
 
-  const sessionResult = await cancelOrderPaymentSession(fresh)
+  const sessionResult = await cancelOrderPaymentSession(fresh, gateway)
   if (!sessionResult.ok) {
     log.error('session cancel failed', {
       orderNumber: order.orderNumber,
@@ -176,10 +185,14 @@ async function expireOneOrder(
   return { kind: 'expired', orderNumber: order.orderNumber }
 }
 
-export async function expirePaymentLinks(): Promise<ExpirePaymentLinksResult> {
-  const payload = await getPayloadClient()
+export async function expirePaymentLinks(
+  deps: ExpirePaymentLinksDeps = {},
+): Promise<ExpirePaymentLinksResult> {
+  const payload = deps.payload ?? (await getPayloadClient())
+  const gateway = deps.gateway ?? getPaymentGateway()
   const expiryHours = getPaymentLinkExpiryHours()
-  const cutoff = new Date(Date.now() - expiryHours * 60 * 60 * 1000)
+  const now = deps.now?.() ?? new Date()
+  const cutoff = new Date(now.getTime() - expiryHours * 60 * 60 * 1000)
   const startedAt = Date.now()
 
   log.info('run started', { expiryHours, cutoff: cutoff.toISOString() })
@@ -224,7 +237,7 @@ export async function expirePaymentLinks(): Promise<ExpirePaymentLinksResult> {
 
     const expired = orders.filter((order) => isPaymentLinkExpired(order, cutoff))
     const outcomes = await mapWithConcurrency(expired, CONCURRENCY, (order) =>
-      expireOneOrder(payload, order),
+      expireOneOrder(payload, order, gateway),
     )
 
     for (const outcome of outcomes) {

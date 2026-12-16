@@ -1,21 +1,23 @@
 import { config as loadEnv } from 'dotenv'
 
 /**
- * Point every test run at a dedicated test database, never the one in `.env`
- * (audit item 18). `.env` holds the production DATABASE_URL, and the test
- * helpers create and delete an admin user.
+ * Test environment guard (audit items 18 and 41). Tests never use the
+ * DATABASE_URL in `.env`: that is production, and the helpers create and
+ * delete an admin user.
  *
- * - TEST_DATABASE_URL (in test.env.local, git-ignored, or the environment)
- *   must be set and must not name the same host and database as DATABASE_URL.
- * - TEST_DATABASE_URL=none runs with no database at all (pure unit tests);
- *   anything that boots Payload then fails to connect instead of reaching
- *   a real database.
- * - Schema push is disabled unless TEST_DATABASE_PUSH=true, which pushes to
- *   the TEST database only.
+ * Two modes:
+ * - Unit (`applyUnitTestEnv`, Vitest unit config, CI): no database at all.
+ *   DATABASE_URL points at an unreachable placeholder and push is off, so the
+ *   unit specs (mocked Payload) run anywhere, and anything that would boot real
+ *   Payload fails to connect instead of reaching a real database.
+ * - Database (`applyTestDatabaseEnv`, Vitest DB config, Playwright): requires
+ *   TEST_DATABASE_URL (test.env.local, git-ignored, or the environment), which
+ *   must be a real URL naming a different database than `.env`. Push stays off
+ *   unless TEST_DATABASE_PUSH=true, which pushes to the TEST database only.
  *
- * Throws (refusing to run) when the conditions are not met.
+ * Both throw (refusing to run) when their conditions are not met.
  */
-const NO_DATABASE = 'postgres://no-test-database@127.0.0.1:1/none'
+export const NO_DATABASE = 'postgres://no-test-database@127.0.0.1:1/none'
 
 function dbIdentity(url: string): string | null {
   try {
@@ -24,6 +26,14 @@ function dbIdentity(url: string): string | null {
   } catch {
     return null
   }
+}
+
+/** Unit specs: no database, whatever .env or the shell says. */
+export function applyUnitTestEnv(): void {
+  process.env.DATABASE_URL = NO_DATABASE
+  process.env.PAYLOAD_DISABLE_DB_PUSH = 'true'
+  // Mocked-Payload specs need no secret, but config evaluation must not fail.
+  process.env.PAYLOAD_SECRET ||= 'unit-tests-only-not-a-secret'
 }
 
 export function applyTestDatabaseEnv(options: { loadFiles?: boolean } = {}): void {
@@ -37,26 +47,21 @@ export function applyTestDatabaseEnv(options: { loadFiles?: boolean } = {}): voi
   }
 
   const testUrl = process.env.TEST_DATABASE_URL?.trim()
-  if (!testUrl) {
+  if (!testUrl || testUrl === 'none') {
     throw new Error(
-      'Refusing to run tests: TEST_DATABASE_URL is not set. Put a dedicated test database ' +
-        '(Neon branch or local Docker) in test.env.local, or set TEST_DATABASE_URL=none for ' +
-        'tests that need no database. Tests never use DATABASE_URL from .env.',
+      'Refusing to run database-backed tests: TEST_DATABASE_URL is not set. Put a dedicated ' +
+        'test database (Neon branch or local Docker) in test.env.local. Tests never use ' +
+        'DATABASE_URL from .env. Unit specs need no database: pnpm test:int.',
     )
   }
 
-  if (testUrl === 'none') {
-    process.env.DATABASE_URL = NO_DATABASE
-  } else {
-    const testId = dbIdentity(testUrl)
-    if (!testId) throw new Error('Refusing to run tests: TEST_DATABASE_URL is not a valid URL.')
-    if (testUrl === realDatabaseUrl || (realDatabaseUrl && testId === dbIdentity(realDatabaseUrl))) {
-      throw new Error(
-        'Refusing to run tests: TEST_DATABASE_URL points at the same database as DATABASE_URL in .env.',
-      )
-    }
-    process.env.DATABASE_URL = testUrl
+  const testId = dbIdentity(testUrl)
+  if (!testId) throw new Error('Refusing to run tests: TEST_DATABASE_URL is not a valid URL.')
+  if (testUrl === realDatabaseUrl || (realDatabaseUrl && testId === dbIdentity(realDatabaseUrl))) {
+    throw new Error(
+      'Refusing to run tests: TEST_DATABASE_URL points at the same database as DATABASE_URL in .env.',
+    )
   }
-
+  process.env.DATABASE_URL = testUrl
   process.env.PAYLOAD_DISABLE_DB_PUSH = process.env.TEST_DATABASE_PUSH === 'true' ? 'false' : 'true'
 }

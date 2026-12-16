@@ -3,7 +3,7 @@ import config from '@/payload.config'
 
 import { describe, it, beforeAll, expect } from 'vitest'
 
-// Needs a real TEST database (TEST_DATABASE_URL in test.env.local); see
+// Database-backed (pnpm test:db): needs TEST_DATABASE_URL in test.env.local; see
 // tests/helpers/test-env.ts. Replaces the old `toBeDefined()` smoke test.
 let payload: Payload
 

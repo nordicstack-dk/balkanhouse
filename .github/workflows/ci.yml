@@ -1,0 +1,50 @@
+# Typecheck, lint and unit specs on every push and pull request (audit item 41).
+#
+# Unit specs only: they use mocked Payload, and vitest.setup.ts points
+# DATABASE_URL at an unreachable placeholder, so nothing here can reach a real
+# database. The database-backed specs (pnpm test:db) and the e2e suite
+# (pnpm test:e2e) are left out until a dedicated test database exists; both
+# refuse to start without TEST_DATABASE_URL.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PAYLOAD_DISABLE_DB_PUSH: 'true'
+      NODE_OPTIONS: --no-deprecation
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Unit specs (mocked Payload, no database)
+        run: pnpm test:int
