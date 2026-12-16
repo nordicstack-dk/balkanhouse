@@ -23,6 +23,7 @@
     "seed:promotions": "tsx scripts/seed-promotions.ts",
     "seed:pages": "tsx scripts/seed-page-content.ts",
     "db:push": "tsx scripts/db-push.ts",
+    "db:check": "tsx scripts/db-check.ts",
     "backfill:titles": "tsx scripts/backfill-product-titles.ts",
     "backfill:admin-labels": "tsx scripts/backfill-product-admin-labels.ts",
     "start": "cross-env NODE_OPTIONS=--no-deprecation next start",

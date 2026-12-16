@@ -184,5 +184,11 @@
     "rightsBody": "Aveți dreptul de acces, rectificare, ștergere și opoziție. În cazul statisticilor nu vă putem găsi datele, pentru că nu vă putem identifica — exact acesta este scopul. Pentru comenzi și datele de client ne puteți scrie oricând.",
     "contactTitle": "Contact",
     "contactBody": "Pentru orice întrebare legată de datele dumneavoastră, scrieți-ne la:"
+  },
+  "errorPage": {
+    "title": "Ceva nu a funcționat",
+    "message": "Pagina nu a putut fi încărcată. Încearcă din nou peste câteva momente.",
+    "retry": "Reîncearcă",
+    "home": "Pagina principală"
   }
 }

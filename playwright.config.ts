@@ -1,10 +1,11 @@
 import { defineConfig, devices } from '@playwright/test'
 
-/**
- * Read environment variables from file.
- * https://github.com/motdotla/dotenv
- */
-import 'dotenv/config'
+import { applyTestDatabaseEnv } from './tests/helpers/test-env'
+
+// Dedicated test database only, never DATABASE_URL from .env (audit item 18).
+// Sets DATABASE_URL and PAYLOAD_DISABLE_DB_PUSH for this process and the dev
+// server below, or throws.
+applyTestDatabaseEnv()
 
 /**
  * See https://playwright.dev/docs/test-configuration.
@@ -35,7 +36,12 @@ export default defineConfig({
   ],
   webServer: {
     command: 'pnpm dev',
-    reuseExistingServer: true,
+    // Never reuse a server someone started against another database.
+    reuseExistingServer: false,
     url: 'http://localhost:3000',
+    env: {
+      DATABASE_URL: process.env.DATABASE_URL ?? '',
+      PAYLOAD_DISABLE_DB_PUSH: process.env.PAYLOAD_DISABLE_DB_PUSH ?? 'true',
+    },
   },
 })

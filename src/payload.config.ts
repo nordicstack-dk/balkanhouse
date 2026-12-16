@@ -50,6 +50,39 @@ function resolveDatabaseUrl(): string {
   return url.replace(/([?&]sslmode=)(prefer|require|verify-ca)\b/i, '$1verify-full')
 }
 
+/**
+ * Production boot checks (audit item 16). Blob storage is required on Vercel:
+ * without the token, uploads silently fall back to the instance's ephemeral
+ * disk and every product image breaks after the next deploy. The Resend test
+ * sender is a deliberate owner choice until the Resend plan is upgraded, so it
+ * only warns; switch this to a throw once a verified sender is configured.
+ */
+function checkProductionEnv(): void {
+  if (process.env.VERCEL === '1' && !process.env.BLOB_READ_WRITE_TOKEN) {
+    throw new Error(
+      '[config] BLOB_READ_WRITE_TOKEN is not set on Vercel. Media uploads would be lost; add the Blob token to the project environment.',
+    )
+  }
+  if (process.env.NODE_ENV === 'production') {
+    const from = process.env.RESEND_FROM_EMAIL?.trim()
+    if (!from || /@resend\.dev>?$/i.test(from)) {
+      console.warn(
+        '[config] RESEND_FROM_EMAIL is not a verified sender (Resend test sender in use). ' +
+          'Order emails only reach the Resend account owner until a verified domain is configured.',
+      )
+    }
+  }
+}
+
+checkProductionEnv()
+
+function resolveQueryTimeoutMs(): number | undefined {
+  const raw = process.env.DB_QUERY_TIMEOUT_MS
+  if (raw === undefined || raw === '') return 8_000
+  const parsed = Number.parseInt(raw, 10)
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined
+}
+
 export default buildConfig({
   admin: {
     user: Users.slug,
@@ -104,6 +137,13 @@ export default buildConfig({
       max: 3,
       idleTimeoutMillis: 30_000,
       connectionTimeoutMillis: 10_000,
+      // Client-side cap on any single query (audit item 21), so a stuck query
+      // fails the request instead of holding a function to its platform
+      // timeout. A server-side statement_timeout must NOT be sent as a startup
+      // option: Neon's -pooler endpoint (PgBouncer) rejects it. Set it on the
+      // role instead: ALTER ROLE <app_role> SET statement_timeout = '8s';
+      // DB_QUERY_TIMEOUT_MS=0 turns it off (db:push sets this for slow DDL).
+      query_timeout: resolveQueryTimeoutMs(),
     },
     push: process.env.PAYLOAD_DISABLE_DB_PUSH !== 'true',
   }),

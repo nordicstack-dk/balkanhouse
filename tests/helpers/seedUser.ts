@@ -1,9 +1,16 @@
+import { randomBytes } from 'node:crypto'
+
 import { getPayload } from 'payload'
 import config from '../../src/payload.config.js'
 
+/**
+ * Throwaway admin for the e2e admin tests. A random password per run (audit
+ * item 18): a crashed run that leaves the user behind does not leave a known
+ * login. Only ever created in the test database (see tests/helpers/test-env.ts).
+ */
 export const testUser = {
-  email: 'dev@payloadcms.com',
-  password: 'test',
+  email: 'e2e-admin@example.invalid',
+  password: randomBytes(24).toString('base64url'),
 }
 
 /**

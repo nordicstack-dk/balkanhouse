@@ -258,8 +258,8 @@ Verdict key: **Confirmed** = the claim holds as written. **Partly confirmed** = 
     - Set `poweredByHeader: false`.
     - Batch 7.
 
-- [ ] 16. Webhook `paid` is not confirmed with `getChargeState` or the amount, and there is no timestamp tolerance; no boot-time failure when `RESEND_FROM_EMAIL` or `BLOB_READ_WRITE_TOKEN` is missing
-  - **Partly fixed in batch 1**: webhook state confirmed with `getCharge` plus the amount check; events older than 4 days (Frisbii retries for 3) are ignored with 200. Remaining: the Blob boot check and the Resend warning (batch 5a).
+- [x] 16. Webhook `paid` is not confirmed with `getChargeState` or the amount, and there is no timestamp tolerance; no boot-time failure when `RESEND_FROM_EMAIL` or `BLOB_READ_WRITE_TOKEN` is missing
+  - **Fixed in batches 1 and 5a**, webhook part in batch 1; batch 5a throws at boot on Vercel without `BLOB_READ_WRITE_TOKEN` and only warns in production about the Resend test sender (owner decision; turn it into a throw once a verified sender exists).
   - **Verdict:** Partly confirmed. The webhook part is confirmed. The boot-check part is confirmed in code, but its proposed fix **conflicts with the owner's decision on Resend**.
   - **Severity:** Low for the webhook part (it needs a captured signed event). Medium for the Blob part.
   - **Evidence:**
@@ -278,6 +278,7 @@ Verdict key: **Confirmed** = the claim holds as written. **Partly confirmed** = 
 ## C. Operations
 
 - [ ] 17. Schema push on every Vercel build; a destructive push exits 0 and the build continues; no migrations
+  - **Partly fixed in batch 5a**: Vercel now runs `pnpm db:check && pnpm run build`; `db:check` is read-only and fails the build when any table or column the config needs is missing (checked against the whole drizzle schema, not a hand list). `db:push` refuses on Vercel/CI, under `NODE_ENV=production`, with push disabled or without a TTY, verifies every column afterwards and exits 1 on a 10-minute timeout. Remaining (owner agreement): move to `payload migrate:create` + `prodMigrations` and a Neon branch for previews.
   - **Verdict:** Partly confirmed. The risk is real, but the mechanism differs from the report, and whether the push runs on Vercel at all depends on `NODE_ENV` during the build.
   - **Severity:** High (keep, pending the build-log check).
   - **Evidence:**
@@ -294,7 +295,8 @@ Verdict key: **Confirmed** = the claim holds as written. **Partly confirmed** = 
     - Move to `payload migrate:create` plus `prodMigrations` in the adapter, run against production deliberately. Give previews a Neon branch.
     - Needs the owner to check one Vercel build log for "[db-push] done" or drizzle's "Pulling schema", and to decide on Neon branches for previews. Batch 5a.
 
-- [ ] 18. Tests write a known-password admin to whatever database `.env` points at, with push enabled
+- [x] 18. Tests write a known-password admin to whatever database `.env` points at, with push enabled
+  - **Fixed in batch 5a**, Vitest and Playwright load `tests/helpers/test-env.ts`, which refuses to run without `TEST_DATABASE_URL` (in git-ignored `test.env.local`) or when it names the `.env` database; push is off unless `TEST_DATABASE_PUSH=true`; the e2e admin gets a random password per run; the smoke test is replaced by anonymous-403 checks on orders and customers. The owner still has to provide the test database.
   - **Verdict:** Confirmed, slightly overstated.
   - **Severity:** High (keep). The default `.env` points at the real database.
   - **Evidence:**
@@ -342,7 +344,8 @@ Verdict key: **Confirmed** = the claim holds as written. **Partly confirmed** = 
     - Move `getPayloadClient()` inside the race.
     - Batch 1.
 
-- [ ] 21. No `statement_timeout` or query timeouts on the pool, and no `error.tsx` or `global-error.tsx`
+- [x] 21. No `statement_timeout` or query timeouts on the pool, and no `error.tsx` or `global-error.tsx`
+  - **Fixed in batch 5a**, pool `query_timeout: 8000` (env `DB_QUERY_TIMEOUT_MS`, off during `db:push`); `[locale]/error.tsx` and `src/app/global-error.tsx` (Next only honours it at the app root, not under `(frontend)`); pooler URL and `ALTER ROLE … statement_timeout` documented in README and `.env.example`.
   - **Verdict:** Confirmed.
   - **Severity:** Medium (keep).
   - **Evidence:**

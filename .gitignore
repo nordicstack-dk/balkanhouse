@@ -79,3 +79,6 @@ ehthumbs.db
 *.pem
 *.swp
 *.swo
+
+# Test database credentials (see tests/helpers/test-env.ts)
+test.env.local

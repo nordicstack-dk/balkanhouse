@@ -184,5 +184,11 @@
     "rightsBody": "Du har ret til indsigt, berigtigelse, sletning og indsigelse. For statistikken kan vi ikke finde dine data, fordi vi ikke kan identificere dig — det er netop hensigten. For ordrer og kundeoplysninger er du altid velkommen til at skrive.",
     "contactTitle": "Kontakt",
     "contactBody": "Har du spørgsmål til dine data, så skriv til os på:"
+  },
+  "errorPage": {
+    "title": "Noget gik galt",
+    "message": "Siden kunne ikke indlæses. Prøv igen om et øjeblik.",
+    "retry": "Prøv igen",
+    "home": "Forsiden"
   }
 }

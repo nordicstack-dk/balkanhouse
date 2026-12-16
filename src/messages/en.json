@@ -184,5 +184,11 @@
     "rightsBody": "You have the right of access, rectification, erasure and objection. For the statistics we cannot find your data, because we cannot identify you — that is the whole point of the design. For orders and customer details, you are welcome to write to us at any time.",
     "contactTitle": "Contact",
     "contactBody": "If you have any question about your data, write to us at:"
+  },
+  "errorPage": {
+    "title": "Something went wrong",
+    "message": "The page could not be loaded. Please try again in a moment.",
+    "retry": "Try again",
+    "home": "Home page"
   }
 }
