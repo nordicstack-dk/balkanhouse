@@ -1,43 +1,42 @@
-version: '3'
-
+# LOCAL DEVELOPMENT ONLY. Production runs on Vercel with Neon Postgres; never
+# point this file at production data or use it to host the shop.
+#
+#   POSTGRES_PASSWORD=<choose one> docker compose up
+#
+# Starts Postgres and `pnpm dev`. Both ports are published on 127.0.0.1 only,
+# so neither is reachable from the network. The app reads .env for everything
+# else, but DATABASE_URL is overridden to the compose database below so a
+# production URL in .env is never used here.
 services:
-  payload:
-    image: node:20-alpine
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: bh
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: balkanhouse
     ports:
-      - '3000:3000'
+      - '127.0.0.1:5432:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  payload:
+    image: node:24-alpine
+    working_dir: /home/node/app
+    command: sh -c "corepack enable && corepack prepare pnpm@10.12.1 --activate && pnpm install --frozen-lockfile && pnpm dev"
+    ports:
+      - '127.0.0.1:3000:3000'
     volumes:
       - .:/home/node/app
       - node_modules:/home/node/app/node_modules
-    working_dir: /home/node/app/
-    command: sh -c "corepack enable && corepack prepare pnpm@latest --activate && pnpm install && pnpm dev"
-    depends_on:
-      - mongo
-      # - postgres
     env_file:
       - .env
-
-  # Ensure your DATABASE_URL uses 'mongo' as the hostname ie. mongodb://mongo/my-db-name
-  mongo:
-    image: mongo:latest
-    ports:
-      - '27017:27017'
-    command:
-      - --storageEngine=wiredTiger
-    volumes:
-      - data:/data/db
-    logging:
-      driver: none
-
-  # Uncomment the following to use postgres
-  # postgres:
-  #   restart: always
-  #   image: postgres:latest
-  #   volumes:
-  #     - pgdata:/var/lib/postgresql/data
-  #   ports:
-  #     - "5432:5432"
+    environment:
+      DATABASE_URL: postgres://bh:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/balkanhouse
+      NEXT_PUBLIC_SERVER_URL: http://localhost:3000
+    depends_on:
+      - postgres
 
 volumes:
-  data:
-  # pgdata:
+  pgdata:
   node_modules:

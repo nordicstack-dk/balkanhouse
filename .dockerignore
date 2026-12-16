@@ -1,0 +1,19 @@
+# Keep secrets, local data and host build output out of the image build
+# context (audit SUPPLY-12). Secrets are passed to the container at runtime.
+.env*
+!.env.example
+test.env.local
+*.pem
+*.key
+media
+.git
+.github
+node_modules
+.next
+.vercel
+.claude
+coverage
+test-results
+playwright-report
+blob-report
+*.log
