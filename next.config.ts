@@ -7,6 +7,24 @@ const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts')
 const isDev = process.env.NODE_ENV !== 'production'
 
 /**
+ * Server Actions origin allow-list (pentest PT-1). Next already rejects a
+ * Server Action whose Origin does not match the Host header; this also pins
+ * the accepted origin to the configured public host. Read at build time; when
+ * NEXT_PUBLIC_SERVER_URL is unset or invalid nothing is set and Next's default
+ * same-host check applies.
+ */
+function serverActionsAllowedOrigins(): string[] | undefined {
+  const raw = process.env.NEXT_PUBLIC_SERVER_URL
+  if (!raw) return undefined
+  try {
+    return [new URL(raw).host]
+  } catch {
+    return undefined
+  }
+}
+const allowedOrigins = serverActionsAllowedOrigins()
+
+/**
  * Content Security Policy, REPORT-ONLY for now (audit item 15): browsers log
  * violations in the console but block nothing, so the policy can be tightened
  * against real traffic before it is enforced. Payload's admin and next/font
@@ -64,6 +82,12 @@ const nextConfig: NextConfig = {
         pathname: '/**',
       },
     ],
+  },
+  ...(allowedOrigins ? { experimental: { serverActions: { allowedOrigins } } } : {}),
+  // Next 16 builds with Turbopack by default. Same resolution as the webpack
+  // extensionAlias below, which stays for `next build --webpack`.
+  turbopack: {
+    resolveExtensions: ['.mdx', '.tsx', '.ts', '.jsx', '.js', '.mjs', '.cjs', '.mts', '.cts', '.json'],
   },
   webpack: (webpackConfig) => {
     webpackConfig.resolve.extensionAlias = {
