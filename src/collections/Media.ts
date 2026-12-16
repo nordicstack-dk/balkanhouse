@@ -1,5 +1,7 @@
 import type { CollectionConfig } from 'payload'
 
+import { anyone, authenticated } from '@/access'
+
 import { autoLinkMediaToMatchingProduct } from '@/lib/product-image-link'
 import { revalidateStorefrontTags } from '@/lib/revalidate-storefront'
 
@@ -10,7 +12,13 @@ export const Media: CollectionConfig = {
     plural: 'Media',
   },
   access: {
-    read: () => true,
+    // Public read is a deliberate owner decision (audit AUTHZ-6): product
+    // images are catalogue data and older rows may still use /api/media/file
+    // URLs that the image optimizer fetches anonymously.
+    read: anyone,
+    create: authenticated,
+    update: authenticated,
+    delete: authenticated,
   },
   admin: {
     useAsTitle: 'filename',

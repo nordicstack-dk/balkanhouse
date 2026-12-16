@@ -1,5 +1,7 @@
 import type { CollectionConfig } from 'payload'
 
+import { authenticated, nobody } from '@/access'
+
 /**
  * Processed payment-gateway webhook events, one row per Frisbii `event_id`.
  *
@@ -25,10 +27,10 @@ export const PaymentEvents: CollectionConfig = {
     description: 'Processed Frisbii webhook events (deduplication log). Read-only.',
   },
   access: {
-    read: ({ req }) => Boolean(req.user),
-    create: () => false,
-    update: () => false,
-    delete: () => false,
+    read: authenticated,
+    create: nobody,
+    update: nobody,
+    delete: nobody,
   },
   fields: [
     {

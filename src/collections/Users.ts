@@ -1,10 +1,23 @@
 import type { CollectionConfig } from 'payload'
 
+import { authenticated } from '@/access'
+
 export const Users: CollectionConfig = {
   slug: 'users',
   labels: {
     singular: 'Admin user',
     plural: 'Admin users',
+  },
+  // Explicit (audit AUTHZ-5); identical to Payload's default: signed-in only.
+  // There is no self-registration: creating a user needs a signed-in admin
+  // (or the empty-database first-register flow).
+  access: {
+    read: authenticated,
+    create: authenticated,
+    update: authenticated,
+    delete: authenticated,
+    unlock: authenticated,
+    admin: authenticated,
   },
   admin: {
     useAsTitle: 'email',

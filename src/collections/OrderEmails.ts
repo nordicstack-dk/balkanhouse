@@ -1,6 +1,7 @@
 import type { CollectionConfig } from 'payload'
 
 import { EMAIL_STATUS_OPTIONS, EMAIL_TYPE_OPTIONS } from '@/lib/contracts'
+import { authenticatedOnly } from '@/access'
 
 /**
  * One row per order email dispatched through Resend. Created when the email is
@@ -19,6 +20,7 @@ export const OrderEmails: CollectionConfig = {
     singular: 'Order email',
     plural: 'Order emails',
   },
+  access: { ...authenticatedOnly },
   admin: {
     useAsTitle: 'subject',
     group: 'Sales',

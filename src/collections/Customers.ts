@@ -1,4 +1,5 @@
 import type { CollectionConfig } from 'payload'
+import { authenticatedOnly } from '@/access'
 
 export const Customers: CollectionConfig = {
   slug: 'customers',
@@ -6,6 +7,7 @@ export const Customers: CollectionConfig = {
     singular: 'Customer',
     plural: 'Customers',
   },
+  access: { ...authenticatedOnly },
   admin: {
     useAsTitle: 'email',
     defaultColumns: ['firstName', 'lastName', 'email', 'phone', 'newsletterOptIn'],

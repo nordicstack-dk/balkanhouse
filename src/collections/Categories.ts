@@ -1,6 +1,7 @@
 import type { CollectionConfig } from 'payload'
 
 import { revalidateStorefrontTags } from '@/lib/revalidate-storefront'
+import { authenticatedOnly } from '@/access'
 
 export const Categories: CollectionConfig = {
   slug: 'categories',
@@ -13,6 +14,7 @@ export const Categories: CollectionConfig = {
     afterChange: [() => revalidateStorefrontTags('categories', 'products')],
     afterDelete: [() => revalidateStorefrontTags('categories', 'products')],
   },
+  access: { ...authenticatedOnly },
   admin: {
     useAsTitle: 'name',
     defaultColumns: ['name', 'slug'],

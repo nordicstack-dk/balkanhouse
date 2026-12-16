@@ -2,10 +2,15 @@ import type { GlobalConfig } from 'payload'
 
 import { hasAtMostTwoDecimals } from '@/lib/pricing'
 import { revalidateStorefrontTags } from '@/lib/revalidate-storefront'
+import { authenticated } from '@/access'
 
 export const Settings: GlobalConfig = {
   slug: 'settings',
   label: 'Site Settings',
+  access: {
+    read: authenticated,
+    update: authenticated,
+  },
   admin: {
     group: 'Settings',
     description:

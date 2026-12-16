@@ -28,6 +28,7 @@ import { cancelPaymentLinkHandler } from '@/collections/endpoints/cancel-payment
 import { resendOrderEmailHandler } from '@/collections/endpoints/resend-order-email'
 import { createLogger } from '@/lib/log'
 import type { Order } from '@/payload-types'
+import { authenticatedOnly } from '@/access'
 
 const log = createLogger('orders')
 
@@ -37,6 +38,7 @@ export const Orders: CollectionConfig = {
     singular: 'Order',
     plural: 'Orders',
   },
+  access: { ...authenticatedOnly },
   admin: {
     useAsTitle: 'orderNumber',
     defaultColumns: ['orderNumber', 'status', 'customerEmail', 'totalDkk', 'createdAt'],

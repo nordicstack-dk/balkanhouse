@@ -1,10 +1,15 @@
 import type { GlobalConfig } from 'payload'
 
 import { revalidateStorefrontTags } from '@/lib/revalidate-storefront'
+import { authenticated } from '@/access'
 
 export const About: GlobalConfig = {
   slug: 'about',
   label: 'About (Despre)',
+  access: {
+    read: authenticated,
+    update: authenticated,
+  },
   admin: {
     group: 'Pages',
     description: 'Content for the "Despre" (About us) page.',

@@ -5,6 +5,7 @@ import {
   DEVICE_TYPE_OPTIONS,
   PAGE_TYPE_OPTIONS,
 } from '@/lib/analytics/contracts'
+import { authenticated, nobody } from '@/access'
 
 /**
  * One row per tracked interaction on the storefront.
@@ -44,10 +45,10 @@ export const AnalyticsEvents: CollectionConfig = {
     // Signed-in admins may read; nobody writes through the API. The collect
     // endpoint and the purge use the local API with overrideAccess, so
     // closing these off costs nothing and removes the write surface entirely.
-    read: ({ req }) => Boolean(req.user),
-    create: () => false,
-    update: () => false,
-    delete: () => false,
+    read: authenticated,
+    create: nobody,
+    update: nobody,
+    delete: nobody,
   },
   timestamps: true,
   fields: [
