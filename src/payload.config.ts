@@ -21,6 +21,7 @@ import { About } from './globals/About'
 import { Contact } from './globals/Contact'
 import { Faq } from './globals/Faq'
 import { Settings } from './globals/Settings'
+import { getServerUrl } from './lib/server-url'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -76,12 +77,73 @@ function checkProductionEnv(): void {
 
 checkProductionEnv()
 
+function originOf(url: string): string | null {
+  try {
+    const { origin } = new URL(url)
+    return origin === 'null' ? null : origin
+  } catch {
+    return null
+  }
+}
+
+/** A real production deployment (not a Vercel preview, not local dev/tests). */
+function isProductionDeployment(): boolean {
+  return process.env.NODE_ENV === 'production' && process.env.VERCEL_ENV !== 'preview'
+}
+
+/**
+ * Payload `serverURL` (audit AUTHZ-4 / SUPPLY-7): the configured public URL,
+ * but only on the production deployment. Payload's admin builds absolute API
+ * URLs from it, so on a preview (whose getServerUrl() may be the production
+ * domain) or a local dev server on another port it would send the admin to the
+ * wrong host. There it stays unset (relative URLs) and `csrf` below still
+ * applies.
+ */
+export function resolvePayloadServerUrl(): string | undefined {
+  if (!isProductionDeployment()) return undefined
+  return originOf(getServerUrl()) ?? undefined
+}
+
+/**
+ * Payload `csrf` allowlist (audit AUTHZ-4 / SUPPLY-7). With a non-empty list
+ * Payload accepts the admin session cookie only when the request's Origin is
+ * listed, or, without an Origin, when Sec-Fetch-Site is same-origin/same-site/
+ * none; anything else is treated as anonymous. Bearer/JWT header auth is not
+ * affected. Without this the cookie was accepted from any Origin and CSRF
+ * protection rested on SameSite=Lax alone.
+ *
+ * Allowed: the configured server URL, this deployment's Vercel URLs
+ * (VERCEL_URL, VERCEL_BRANCH_URL, VERCEL_PROJECT_PRODUCTION_URL) and, outside
+ * production, local dev on http://localhost:3000 (plus $PORT).
+ */
+export function resolveCsrfOrigins(): string[] {
+  const candidates = [getServerUrl()]
+  for (const host of [
+    process.env.VERCEL_URL,
+    process.env.VERCEL_BRANCH_URL,
+    process.env.VERCEL_PROJECT_PRODUCTION_URL,
+  ]) {
+    const trimmed = host?.trim()
+    if (trimmed) candidates.push(trimmed.includes('://') ? trimmed : `https://${trimmed}`)
+  }
+  if (process.env.NODE_ENV !== 'production') {
+    const ports = new Set(['3000', process.env.PORT?.trim()].filter(Boolean) as string[])
+    for (const port of ports) {
+      candidates.push(`http://localhost:${port}`, `http://127.0.0.1:${port}`)
+    }
+  }
+  const origins = candidates.map(originOf).filter((o): o is string => Boolean(o))
+  return [...new Set(origins)]
+}
+
 function resolveQueryTimeoutMs(): number | undefined {
   const raw = process.env.DB_QUERY_TIMEOUT_MS
   if (raw === undefined || raw === '') return 8_000
   const parsed = Number.parseInt(raw, 10)
   return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined
 }
+
+const serverURL = resolvePayloadServerUrl()
 
 export default buildConfig({
   admin: {
@@ -119,6 +181,8 @@ export default buildConfig({
     AnalyticsSalts,
   ],
   globals: [Settings, About, Faq, Contact],
+  ...(serverURL ? { serverURL } : {}),
+  csrf: resolveCsrfOrigins(),
   editor: lexicalEditor(),
   secret: process.env.PAYLOAD_SECRET || '',
   typescript: {
