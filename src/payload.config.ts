@@ -144,8 +144,9 @@ export function resolvePayloadServerUrl(): string | undefined {
  * protection rested on SameSite=Lax alone.
  *
  * Allowed: the configured server URL, this deployment's Vercel URLs
- * (VERCEL_URL, VERCEL_BRANCH_URL, VERCEL_PROJECT_PRODUCTION_URL) and, outside
- * production, local dev on http://localhost:3000 (plus $PORT).
+ * (VERCEL_URL, VERCEL_BRANCH_URL, VERCEL_PROJECT_PRODUCTION_URL), the www/apex
+ * twin of each custom domain (see wwwTwin) and, outside production, local dev
+ * on http://localhost:3000 (plus $PORT).
  */
 export function resolveCsrfOrigins(): string[] {
   const candidates = [getServerUrl()]
@@ -164,7 +165,37 @@ export function resolveCsrfOrigins(): string[] {
     }
   }
   const origins = candidates.map(originOf).filter((o): o is string => Boolean(o))
-  return [...new Set(origins)]
+  return [...new Set(origins.flatMap((o) => [o, ...wwwTwin(o)]))]
+}
+
+/**
+ * The www/apex counterpart of a custom-domain origin (review REV-4): when both
+ * example.dk and www.example.dk serve the shop without a redirect, an admin on
+ * the other host would otherwise have every write treated as anonymous.
+ * Not for localhost, IP addresses or *.vercel.app (those are exact hosts).
+ */
+export function wwwTwin(origin: string): string[] {
+  let url: URL
+  try {
+    url = new URL(origin)
+  } catch {
+    return []
+  }
+  const host = url.hostname.toLowerCase()
+  if (
+    host === 'localhost' ||
+    host.endsWith('.localhost') ||
+    host.endsWith('.vercel.app') ||
+    !host.includes('.') ||
+    /^[\d.]+$/.test(host) ||
+    host.includes(':')
+  ) {
+    return []
+  }
+  const twinHost = host.startsWith('www.') ? host.slice(4) : `www.${host}`
+  if (!twinHost.includes('.')) return []
+  const port = url.port ? `:${url.port}` : ''
+  return [`${url.protocol}//${twinHost}${port}`]
 }
 
 function resolveQueryTimeoutMs(): number | undefined {

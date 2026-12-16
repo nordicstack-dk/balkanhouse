@@ -5,6 +5,7 @@ import {
   checkProductionEnv,
   resolveCsrfOrigins,
   resolvePayloadServerUrl,
+  wwwTwin,
 } from '@/payload.config'
 
 // Payload config hardening: csrf allowlist and serverURL (AUTHZ-4 / SUPPLY-7),
@@ -81,6 +82,45 @@ describe('resolveCsrfOrigins', () => {
         'https://shop-git-feature.vercel.app',
       ]),
     )
+  })
+})
+
+describe('www/apex twin (REV-4)', () => {
+  it('adds the www host for an apex server URL and the apex for a www one', () => {
+    clearVercel()
+    vi.stubEnv('NODE_ENV', 'production')
+    vi.stubEnv('VERCEL_ENV', 'production')
+    vi.stubEnv('NEXT_PUBLIC_SERVER_URL', 'https://balkanhouse.dk')
+    expect(resolveCsrfOrigins()).toEqual(
+      expect.arrayContaining(['https://balkanhouse.dk', 'https://www.balkanhouse.dk']),
+    )
+    vi.stubEnv('NEXT_PUBLIC_SERVER_URL', 'https://www.balkanhouse.dk')
+    expect(resolveCsrfOrigins()).toEqual(
+      expect.arrayContaining(['https://www.balkanhouse.dk', 'https://balkanhouse.dk']),
+    )
+  })
+
+  it('also covers the custom production domain Vercel reports', () => {
+    clearVercel()
+    vi.stubEnv('NODE_ENV', 'production')
+    vi.stubEnv('NEXT_PUBLIC_SERVER_URL', '')
+    vi.stubEnv('VERCEL_PROJECT_PRODUCTION_URL', 'balkanhouse.dk')
+    expect(resolveCsrfOrigins()).toEqual(
+      expect.arrayContaining(['https://balkanhouse.dk', 'https://www.balkanhouse.dk']),
+    )
+  })
+
+  it('does not invent twins for vercel.app, localhost or IP addresses', () => {
+    expect(wwwTwin('https://shop-abc.vercel.app')).toEqual([])
+    expect(wwwTwin('http://localhost:3000')).toEqual([])
+    expect(wwwTwin('http://127.0.0.1:3000')).toEqual([])
+    expect(wwwTwin('http://[::1]:3000')).toEqual([])
+    clearVercel()
+    vi.stubEnv('NODE_ENV', 'production')
+    vi.stubEnv('NEXT_PUBLIC_SERVER_URL', 'https://shop.example')
+    vi.stubEnv('VERCEL_URL', 'shop-abc123.vercel.app')
+    const origins = resolveCsrfOrigins()
+    expect(origins.some((o) => o.includes('www.shop-abc123'))).toBe(false)
   })
 })
 
