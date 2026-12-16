@@ -36,6 +36,16 @@ export const Customers: CollectionConfig = {
       index: true,
     },
     {
+      name: 'anonymisedAt',
+      type: 'date',
+      admin: {
+        readOnly: true,
+        position: 'sidebar',
+        description:
+          'Set when the retention job blanked this customer’s personal data (Site Settings → Privacy).',
+      },
+    },
+    {
       name: 'newsletterOptIn',
       type: 'checkbox',
       defaultValue: false,

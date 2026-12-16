@@ -453,6 +453,10 @@ export interface Order {
    */
   hasAdminAdjustments?: boolean | null;
   /**
+   * Set when the retention job blanked the customer’s personal data on this order (Site Settings → Privacy). Amounts and lines are kept for bookkeeping.
+   */
+  anonymisedAt?: string | null;
+  /**
    * Internal notes (not shown to customer). When cancelling a paid order, include the Frisbii refund reference here.
    */
   notes?: string | null;
@@ -471,6 +475,10 @@ export interface Customer {
   lastName: string;
   phone: string;
   email: string;
+  /**
+   * Set when the retention job blanked this customer’s personal data (Site Settings → Privacy).
+   */
+  anonymisedAt?: string | null;
   /**
    * Customer opted in to the newsletter at checkout (or later).
    */
@@ -870,6 +878,7 @@ export interface OrdersSelect<T extends boolean = true> {
   discountDkk?: T;
   totalDkk?: T;
   hasAdminAdjustments?: T;
+  anonymisedAt?: T;
   notes?: T;
   updatedAt?: T;
   createdAt?: T;
@@ -883,6 +892,7 @@ export interface CustomersSelect<T extends boolean = true> {
   lastName?: T;
   phone?: T;
   email?: T;
+  anonymisedAt?: T;
   newsletterOptIn?: T;
   privacyConsentAt?: T;
   address?:
@@ -1038,6 +1048,10 @@ export interface Setting {
    * For example: Mon–Fri 10–18, Sat 10–14.
    */
   pickupHours?: string | null;
+  /**
+   * Optional. When filled in, the daily cron blanks names, email, phone and address on customers and their orders once their LAST order is older than this many months. Orders themselves are never deleted (bookkeeping). Leave empty to keep everything (nothing is anonymised).
+   */
+  customerDataRetentionMonths?: number | null;
   updatedAt?: string | null;
   createdAt?: string | null;
 }
@@ -1166,6 +1180,7 @@ export interface SettingsSelect<T extends boolean = true> {
   freeDeliveryAboveDkk?: T;
   pickupAddress?: T;
   pickupHours?: T;
+  customerDataRetentionMonths?: T;
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;

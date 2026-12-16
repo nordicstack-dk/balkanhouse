@@ -1,6 +1,7 @@
 import { timingSafeEqual } from 'node:crypto'
 
 import { purgeAnalytics } from '@/lib/analytics/purge'
+import { anonymiseInactiveCustomers } from '@/lib/privacy/anonymise-customers'
 import { expirePaymentLinks } from '@/lib/orders/expire-payment-links'
 
 // Give the cron room to drain a backlog without the platform killing it
@@ -49,6 +50,16 @@ async function handle(request: Request) {
     purge = { error: 'analytics purge failed' }
   }
 
+  // Customer data retention (audit item 29): does nothing unless a retention
+  // period is filled in under Site Settings → Privacy. Never deletes orders.
+  let retention: Awaited<ReturnType<typeof anonymiseInactiveCustomers>> | { error: string }
+  try {
+    retention = await anonymiseInactiveCustomers()
+  } catch (err) {
+    console.error('[cron] customer data retention failed', err)
+    retention = { error: 'customer data retention failed' }
+  }
+
   try {
     const result = await expirePaymentLinks()
     return Response.json({
@@ -56,6 +67,7 @@ async function handle(request: Request) {
       orderNumbers: result.orderNumbers,
       ...(result.skipped.length > 0 ? { skipped: result.skipped } : {}),
       analyticsPurge: purge,
+      customerRetention: retention,
     })
   } catch (err) {
     console.error('[expire-payment-links] cron failed', err)

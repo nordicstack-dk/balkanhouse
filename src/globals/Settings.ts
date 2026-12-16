@@ -111,5 +111,26 @@ export const Settings: GlobalConfig = {
         },
       ],
     },
+    {
+      type: 'collapsible',
+      label: 'Privacy',
+      fields: [
+        {
+          name: 'customerDataRetentionMonths',
+          type: 'number',
+          label: 'Keep customer personal data for (months)',
+          min: 1,
+          validate: (value: unknown) =>
+            value == null || (typeof value === 'number' && Number.isInteger(value) && value > 0)
+              ? true
+              : 'Use a whole number of months, or leave empty.',
+          admin: {
+            step: 1,
+            description:
+              'Optional. When filled in, the daily cron blanks names, email, phone and address on customers and their orders once their LAST order is older than this many months. Orders themselves are never deleted (bookkeeping). Leave empty to keep everything (nothing is anonymised).',
+          },
+        },
+      ],
+    },
   ],
 }

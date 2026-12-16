@@ -480,6 +480,16 @@ export const Orders: CollectionConfig = {
       },
     },
     {
+      name: 'anonymisedAt',
+      type: 'date',
+      admin: {
+        readOnly: true,
+        position: 'sidebar',
+        description:
+          'Set when the retention job blanked the customer’s personal data on this order (Site Settings → Privacy). Amounts and lines are kept for bookkeeping.',
+      },
+    },
+    {
       name: 'notes',
       type: 'textarea',
       admin: {
