@@ -180,6 +180,7 @@ export function CheckoutForm({
         invalid_address: t('errors.invalid_address'),
         invalid_postal_code: t('errors.invalid_postal_code'),
         invalid_notes: t('errors.invalid_notes'),
+        invalid_characters: t('errors.invalid_characters'),
         unavailable_products: t('errors.unavailable_products'),
         server_error: t('errors.server_error'),
       }
