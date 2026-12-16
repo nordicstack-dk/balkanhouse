@@ -33,9 +33,9 @@ import { OrderEmailActivity as OrderEmailActivity_dc48fdf40502d886d482d8b4403fc8
 import { OrdersAttentionBanner as OrdersAttentionBanner_990ba4227ab49bc0df57e66dc5573888 } from '@/components/admin/OrdersAttention'
 import { StatisticsNavLink as StatisticsNavLink_a55fa534b87d64cfd7d613d32a22ad50 } from '@/components/admin/statistics/StatisticsNavLink'
 import { OrdersAttentionPanel as OrdersAttentionPanel_990ba4227ab49bc0df57e66dc5573888 } from '@/components/admin/OrdersAttention'
-import { VercelBlobClientUploadHandler as VercelBlobClientUploadHandler_16c82c5e25f430251a3e3ba57219ff4e } from '@payloadcms/storage-vercel-blob/client'
 import { StatisticsView as StatisticsView_abb5f63a5cdb34dac29d77bd1dc66db4 } from '@/components/admin/statistics/StatisticsView'
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
+import { VercelBlobClientUploadHandler as VercelBlobClientUploadHandler_16c82c5e25f430251a3e3ba57219ff4e } from '@payloadcms/storage-vercel-blob/client'
 
 /** @type import('payload').ImportMap */
 export const importMap = {
@@ -74,7 +74,7 @@ export const importMap = {
   "@/components/admin/OrdersAttention#OrdersAttentionBanner": OrdersAttentionBanner_990ba4227ab49bc0df57e66dc5573888,
   "@/components/admin/statistics/StatisticsNavLink#StatisticsNavLink": StatisticsNavLink_a55fa534b87d64cfd7d613d32a22ad50,
   "@/components/admin/OrdersAttention#OrdersAttentionPanel": OrdersAttentionPanel_990ba4227ab49bc0df57e66dc5573888,
-  "@payloadcms/storage-vercel-blob/client#VercelBlobClientUploadHandler": VercelBlobClientUploadHandler_16c82c5e25f430251a3e3ba57219ff4e,
   "@/components/admin/statistics/StatisticsView#StatisticsView": StatisticsView_abb5f63a5cdb34dac29d77bd1dc66db4,
-  "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1
+  "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1,
+  "@payloadcms/storage-vercel-blob/client#VercelBlobClientUploadHandler": VercelBlobClientUploadHandler_16c82c5e25f430251a3e3ba57219ff4e
 }
