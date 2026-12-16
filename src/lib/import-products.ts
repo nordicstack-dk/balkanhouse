@@ -473,8 +473,8 @@ async function parseSheetRows(
   source: Buffer | string,
   type: 'buffer' | 'string',
 ): Promise<Record<string, string>[]> {
-  // xlsx@0.18 is CommonJS: under ESM only some helpers are re-exported as named
-  // bindings (read is available on default), so go through the default export.
+  // xlsx (vendored SheetJS) is CommonJS: under ESM not every helper is a named
+  // binding, so go through the default export.
   const xlsxModule = await import('xlsx')
   const xlsx = xlsxModule.default ?? xlsxModule
   // raw: cell text as typed, so "0123" SKUs and "12,50" prices are not coerced.

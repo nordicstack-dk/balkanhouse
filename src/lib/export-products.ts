@@ -134,7 +134,7 @@ export async function buildProductExportRows(payload: Payload): Promise<ExportRo
 export async function buildProductExportWorkbook(payload: Payload): Promise<Buffer> {
   const rows = await buildProductExportRows(payload)
 
-  // xlsx@0.18 is CommonJS; under ESM only some helpers are re-exported as named.
+  // xlsx (vendored SheetJS) is CommonJS; under ESM not every helper is a named binding.
   const xlsxModule = await import('xlsx')
   const xlsx = xlsxModule.default ?? xlsxModule
 

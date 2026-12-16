@@ -16,7 +16,8 @@ RUN apk add --no-cache libc6-compat \
 FROM base AS deps
 WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
-# If package.json gains file:/vendor dependencies, also: COPY vendor ./vendor
+# xlsx is a file: dependency on the vendored SheetJS tarball.
+COPY vendor ./vendor
 RUN pnpm install --frozen-lockfile
 
 # Build
