@@ -1,4 +1,5 @@
-import { config as loadEnv } from 'dotenv'
+import fs from 'node:fs'
+import { config as loadEnv, parse as parseEnv } from 'dotenv'
 
 /**
  * Test environment guard (audit items 18 and 41). Tests never use the
@@ -40,7 +41,13 @@ export function applyTestDatabaseEnv(options: { loadFiles?: boolean } = {}): voi
   const loadFiles = options.loadFiles ?? true
   // .env first (to learn the real DATABASE_URL), then the test files on top.
   if (loadFiles) loadEnv({ path: '.env' })
-  const realDatabaseUrl = process.env.DATABASE_URL ?? ''
+  // Playwright evaluates its config again in every worker, which inherits the
+  // DATABASE_URL this guard already switched to the test database. The real
+  // URL is therefore remembered in REAL_DATABASE_URL_BEFORE_TESTS on the first
+  // run, and the .env file itself is always compared as well.
+  const realDatabaseUrl = process.env.REAL_DATABASE_URL_BEFORE_TESTS ?? process.env.DATABASE_URL ?? ''
+  const fileDatabaseUrl =
+    loadFiles && fs.existsSync('.env') ? (parseEnv(fs.readFileSync('.env')).DATABASE_URL ?? '') : ''
   if (loadFiles) {
     loadEnv({ path: 'test.env', override: true })
     loadEnv({ path: 'test.env.local', override: true })
@@ -57,11 +64,14 @@ export function applyTestDatabaseEnv(options: { loadFiles?: boolean } = {}): voi
 
   const testId = dbIdentity(testUrl)
   if (!testId) throw new Error('Refusing to run tests: TEST_DATABASE_URL is not a valid URL.')
-  if (testUrl === realDatabaseUrl || (realDatabaseUrl && testId === dbIdentity(realDatabaseUrl))) {
-    throw new Error(
-      'Refusing to run tests: TEST_DATABASE_URL points at the same database as DATABASE_URL in .env.',
-    )
+  for (const real of [realDatabaseUrl, fileDatabaseUrl]) {
+    if (real && (testUrl === real || testId === dbIdentity(real))) {
+      throw new Error(
+        'Refusing to run tests: TEST_DATABASE_URL points at the same database as DATABASE_URL in .env.',
+      )
+    }
   }
+  process.env.REAL_DATABASE_URL_BEFORE_TESTS = realDatabaseUrl
   process.env.DATABASE_URL = testUrl
   process.env.PAYLOAD_DISABLE_DB_PUSH = process.env.TEST_DATABASE_PUSH === 'true' ? 'false' : 'true'
 }
