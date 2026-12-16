@@ -141,6 +141,7 @@ export function CheckoutForm({
     shippingMethod === SHIPPING_METHOD.DELIVERY,
   )
   const expectedTotal = fromOre(toOre(subtotal) + toOre(shippingDkk))
+  const showDeliveryLine = shippingMethod === SHIPPING_METHOD.DELIVERY && deliveryPriceDkk != null
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -498,7 +499,9 @@ export function CheckoutForm({
             )
           })}
         </ul>
-        {shippingDkk > 0 ? (
+        {/* With a delivery price configured, a delivery order always shows the
+            delivery line, also when the free-delivery threshold makes it 0 kr. */}
+        {showDeliveryLine ? (
           <>
             <div className="mt-4 flex justify-between border-t border-line pt-4 text-sm">
               <span>{t('subtotal')}</span>
@@ -506,7 +509,9 @@ export function CheckoutForm({
             </div>
             <div className="mt-1 flex justify-between text-sm">
               <span>{t('shippingCost')}</span>
-              <span className="bh-nums">{formatPriceDkk(shippingDkk)}</span>
+              <span className="bh-nums">
+                {shippingDkk > 0 ? formatPriceDkk(shippingDkk) : t('deliveryFree')}
+              </span>
             </div>
             <div className="mt-2 flex justify-between text-lg font-bold">
               <span>

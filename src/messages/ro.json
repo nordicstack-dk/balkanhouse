@@ -133,7 +133,8 @@
     "pickupHours": "Program",
     "shippingCost": "Livrare",
     "total": "Total",
-    "freeDeliveryFrom": "Gratuit de la {amount}"
+    "freeDeliveryFrom": "Gratuit de la {amount}",
+    "deliveryFree": "Gratuit"
   },
   "about": {
     "title": "Despre noi",

@@ -133,7 +133,8 @@
     "pickupHours": "Opening hours",
     "shippingCost": "Delivery",
     "total": "Total",
-    "freeDeliveryFrom": "Free from {amount}"
+    "freeDeliveryFrom": "Free from {amount}",
+    "deliveryFree": "Free"
   },
   "about": {
     "title": "About us",

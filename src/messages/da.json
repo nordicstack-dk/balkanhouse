@@ -133,7 +133,8 @@
     "pickupHours": "Åbningstider",
     "shippingCost": "Levering",
     "total": "I alt",
-    "freeDeliveryFrom": "Gratis fra {amount}"
+    "freeDeliveryFrom": "Gratis fra {amount}",
+    "deliveryFree": "Gratis"
   },
   "about": {
     "title": "Om os",
