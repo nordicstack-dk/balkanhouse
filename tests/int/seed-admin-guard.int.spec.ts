@@ -81,7 +81,7 @@ describe('parseSeedAdminArgs', () => {
   })
 })
 
-describe('scripts/seed-admin.ts process', () => {
+describe('scripts/seed-admin.ts process', { timeout: 60_000 }, () => {
   const root = path.resolve(__dirname, '../..')
 
   function run(env: Record<string, string>, args: string[] = []) {

@@ -9,25 +9,26 @@ import { describe, expect, it } from 'vitest'
 const root = path.resolve(__dirname, '../..')
 
 function runDbCheck(env: Record<string, string>) {
-  const { NODE_OPTIONS: _drop, ...parent } = process.env
+  // Like a Vercel buildCommand: no NODE_ENV.
+  const { NODE_OPTIONS: _drop, NODE_ENV: _noNodeEnv, ...parent } = process.env
   return spawnSync(process.execPath, ['--import', 'tsx/esm', 'scripts/db-check.ts'], {
     cwd: root,
     env: {
       ...parent,
       NODE_OPTIONS: '--no-deprecation',
-      NODE_ENV: '',
       CI: '',
       // Unreachable on purpose: the check must fail before any connection.
       DATABASE_URL: 'postgres://no-test-database@127.0.0.1:1/none',
       BLOB_READ_WRITE_TOKEN: 'vercel_blob_rw_placeholder_not_a_token',
       ...env,
-    },
+    } as unknown as NodeJS.ProcessEnv, // NODE_ENV deliberately absent
     encoding: 'utf8',
     timeout: 90_000,
   })
 }
 
-describe('db:check PAYLOAD_SECRET gate', () => {
+// Each case boots tsx and loads the Payload config: allow for a busy machine.
+describe('db:check PAYLOAD_SECRET gate', { timeout: 90_000 }, () => {
   it('fails a Vercel build with a short secret, before connecting, without printing it', () => {
     const result = runDbCheck({ VERCEL: '1', PAYLOAD_SECRET: 'weak-secret-123' })
     expect(result.status).toBe(1)
