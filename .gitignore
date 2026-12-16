@@ -22,10 +22,10 @@ node_modules/
 /build
 /dist
 
-# Environment (keep .env.example tracked)
-.env
-.env.local
-.env.*.local
+# Environment: every .env* file (.env.production, .env.vercel, .env.test, a
+# `vercel env pull` copy ...) except the documented template. test.env is
+# tracked on purpose (no secrets) and does not match .env*.
+.env*
 !.env.example
 
 # Vercel
@@ -77,6 +77,9 @@ ehthumbs.db
 
 # Misc
 *.pem
+*.key
+*.p12
+*.pfx
 *.swp
 *.swo
 

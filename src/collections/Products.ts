@@ -18,6 +18,7 @@ import {
   ensureRomanianTitleOnDefaultLocaleWrite,
   repairRomanianTitleAfterOtherLocaleWrite,
 } from '@/lib/products/romanian-title'
+import { authenticatedOnly } from '@/access'
 
 /** 12.340000001 → 12.34; anything with a real third decimal is left for validate. */
 function roundFloatNoiseToOre(value: unknown): unknown {
@@ -46,6 +47,7 @@ export const Products: CollectionConfig = {
     singular: 'Product',
     plural: 'Products',
   },
+  access: { ...authenticatedOnly },
   admin: {
     useAsTitle: 'adminLabel',
     defaultColumns: ['title', 'sku', 'keyword', 'priceDkk', 'stockStatus', 'category'],

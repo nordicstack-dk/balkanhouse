@@ -1,7 +1,13 @@
 import type { CollectionConfig } from 'payload'
 
+import { authenticated, nobody } from '@/access'
+
 /**
- * Processed payment-gateway webhook events, one row per Frisbii `event_id`.
+ * Processed payment-gateway webhook events, one row per Frisbii webhook.
+ *
+ * Rows are keyed by the signed webhook `id` (the value covered by the HMAC
+ * signature), stored in the `eventId` column. Rows written before that change
+ * are keyed by the unsigned `event_id` instead; both live in the same column.
  *
  * Frisbii delivers webhooks at least once and retries a failing one for three
  * days, and recommends storing the id of every processed webhook (audit item 7).
@@ -25,10 +31,10 @@ export const PaymentEvents: CollectionConfig = {
     description: 'Processed Frisbii webhook events (deduplication log). Read-only.',
   },
   access: {
-    read: ({ req }) => Boolean(req.user),
-    create: () => false,
-    update: () => false,
-    delete: () => false,
+    read: authenticated,
+    create: nobody,
+    update: nobody,
+    delete: nobody,
   },
   fields: [
     {

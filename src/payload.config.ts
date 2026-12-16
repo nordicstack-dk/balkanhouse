@@ -21,6 +21,7 @@ import { About } from './globals/About'
 import { Contact } from './globals/Contact'
 import { Faq } from './globals/Faq'
 import { Settings } from './globals/Settings'
+import { getServerUrl } from './lib/server-url'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -56,12 +57,43 @@ function resolveDatabaseUrl(): string {
  * disk and every product image breaks after the next deploy. The Resend test
  * sender is a deliberate owner choice until the Resend plan is upgraded, so it
  * only warns; switch this to a throw once a verified sender is configured.
+ *
+ * PAYLOAD_SECRET (audit SUPPLY-10) signs the admin session JWTs: in production
+ * it must be at least 32 characters and not the .env.example placeholder, or
+ * the server refuses to start. The secret checks are skipped while `next build`
+ * evaluates the config (NODE_ENV=production there too, but nothing is served
+ * and CI/local builds may not have runtime secrets); they run at server start.
+ * CRON_SECRET and the webhook secrets only warn: their routes already fail
+ * closed (503/401), and taking the whole shop down because the cron or a
+ * webhook is unconfigured would cost more than it protects.
  */
-function checkProductionEnv(): void {
+export const PAYLOAD_SECRET_PLACEHOLDER = 'your-payload-secret-min-32-chars'
+export const MIN_PAYLOAD_SECRET_LENGTH = 32
+
+export function checkProductionEnv(): void {
   if (process.env.VERCEL === '1' && !process.env.BLOB_READ_WRITE_TOKEN) {
     throw new Error(
       '[config] BLOB_READ_WRITE_TOKEN is not set on Vercel. Media uploads would be lost; add the Blob token to the project environment.',
     )
+  }
+  if (process.env.NODE_ENV === 'production' && process.env.NEXT_PHASE !== 'phase-production-build') {
+    const secret = process.env.PAYLOAD_SECRET ?? ''
+    if (secret.trim().length < MIN_PAYLOAD_SECRET_LENGTH || secret.trim() === PAYLOAD_SECRET_PLACEHOLDER) {
+      throw new Error(
+        `[config] PAYLOAD_SECRET must be a random value of at least ${MIN_PAYLOAD_SECRET_LENGTH} characters ` +
+          '(not the .env.example placeholder). It signs admin sessions; generate one with ' +
+          '`openssl rand -base64 48` and set it in the production environment.',
+      )
+    }
+    for (const name of ['CRON_SECRET', 'FLATPAY_WEBHOOK_SECRET', 'RESEND_WEBHOOK_SECRET']) {
+      if (!process.env[name]?.trim()) {
+        console.warn(`[config] ${name} is not set; the route that needs it will refuse every request.`)
+      }
+    }
+    const cron = process.env.CRON_SECRET?.trim()
+    if (cron && cron.length < 32) {
+      console.warn('[config] CRON_SECRET is shorter than 32 characters; use a long random value.')
+    }
   }
   if (process.env.NODE_ENV === 'production') {
     const from = process.env.RESEND_FROM_EMAIL?.trim()
@@ -76,12 +108,81 @@ function checkProductionEnv(): void {
 
 checkProductionEnv()
 
+function originOf(url: string): string | null {
+  try {
+    const { origin } = new URL(url)
+    return origin === 'null' ? null : origin
+  } catch {
+    return null
+  }
+}
+
+/** A real production deployment (not a Vercel preview, not local dev/tests). */
+function isProductionDeployment(): boolean {
+  return process.env.NODE_ENV === 'production' && process.env.VERCEL_ENV !== 'preview'
+}
+
+/**
+ * Payload `serverURL` (audit AUTHZ-4 / SUPPLY-7): the configured public URL,
+ * but only on the production deployment. Payload's admin builds absolute API
+ * URLs from it, so on a preview (whose getServerUrl() may be the production
+ * domain) or a local dev server on another port it would send the admin to the
+ * wrong host. There it stays unset (relative URLs) and `csrf` below still
+ * applies.
+ */
+export function resolvePayloadServerUrl(): string | undefined {
+  if (!isProductionDeployment()) return undefined
+  return originOf(getServerUrl()) ?? undefined
+}
+
+/**
+ * Payload `csrf` allowlist (audit AUTHZ-4 / SUPPLY-7). With a non-empty list
+ * Payload accepts the admin session cookie only when the request's Origin is
+ * listed, or, without an Origin, when Sec-Fetch-Site is same-origin/same-site/
+ * none; anything else is treated as anonymous. Bearer/JWT header auth is not
+ * affected. Without this the cookie was accepted from any Origin and CSRF
+ * protection rested on SameSite=Lax alone.
+ *
+ * Allowed: the configured server URL, this deployment's Vercel URLs
+ * (VERCEL_URL, VERCEL_BRANCH_URL, VERCEL_PROJECT_PRODUCTION_URL) and, outside
+ * production, local dev on http://localhost:3000 (plus $PORT).
+ */
+export function resolveCsrfOrigins(): string[] {
+  const candidates = [getServerUrl()]
+  for (const host of [
+    process.env.VERCEL_URL,
+    process.env.VERCEL_BRANCH_URL,
+    process.env.VERCEL_PROJECT_PRODUCTION_URL,
+  ]) {
+    const trimmed = host?.trim()
+    if (trimmed) candidates.push(trimmed.includes('://') ? trimmed : `https://${trimmed}`)
+  }
+  if (process.env.NODE_ENV !== 'production') {
+    const ports = new Set(['3000', process.env.PORT?.trim()].filter(Boolean) as string[])
+    for (const port of ports) {
+      candidates.push(`http://localhost:${port}`, `http://127.0.0.1:${port}`)
+    }
+  }
+  const origins = candidates.map(originOf).filter((o): o is string => Boolean(o))
+  return [...new Set(origins)]
+}
+
 function resolveQueryTimeoutMs(): number | undefined {
   const raw = process.env.DB_QUERY_TIMEOUT_MS
   if (raw === undefined || raw === '') return 8_000
   const parsed = Number.parseInt(raw, 10)
   return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined
 }
+
+const serverURL = resolvePayloadServerUrl()
+
+/**
+ * Largest accepted upload (audit SUPPLY-5). Vercel already caps request bodies
+ * at 4.5 MB; this gives a clear 413 instead of a truncated file elsewhere
+ * (local, self-hosted). Without abortOnLimit, busboy would silently truncate
+ * the file and Payload would store the cut-off image.
+ */
+export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 
 export default buildConfig({
   admin: {
@@ -119,6 +220,13 @@ export default buildConfig({
     AnalyticsSalts,
   ],
   globals: [Settings, About, Faq, Contact],
+  ...(serverURL ? { serverURL } : {}),
+  csrf: resolveCsrfOrigins(),
+  upload: {
+    limits: { fileSize: MAX_UPLOAD_BYTES },
+    abortOnLimit: true,
+    responseOnLimit: 'File too large: the maximum upload size is 10 MB.',
+  },
   editor: lexicalEditor(),
   secret: process.env.PAYLOAD_SECRET || '',
   typescript: {

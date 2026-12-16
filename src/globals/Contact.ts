@@ -1,10 +1,15 @@
 import type { GlobalConfig } from 'payload'
 
 import { revalidateStorefrontTags } from '@/lib/revalidate-storefront'
+import { authenticated } from '@/access'
 
 export const Contact: GlobalConfig = {
   slug: 'contact',
   label: 'Contact',
+  access: {
+    read: authenticated,
+    update: authenticated,
+  },
   admin: {
     group: 'Pages',
     description: 'Content for the Contact page.',

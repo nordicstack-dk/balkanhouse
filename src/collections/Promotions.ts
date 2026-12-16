@@ -1,6 +1,7 @@
 import type { CollectionConfig } from 'payload'
 
 import { revalidateStorefrontTags } from '@/lib/revalidate-storefront'
+import { authenticatedOnly } from '@/access'
 
 export const Promotions: CollectionConfig = {
   slug: 'promotions',
@@ -12,6 +13,7 @@ export const Promotions: CollectionConfig = {
     afterChange: [() => revalidateStorefrontTags('promotions')],
     afterDelete: [() => revalidateStorefrontTags('promotions')],
   },
+  access: { ...authenticatedOnly },
   admin: {
     useAsTitle: 'name',
     defaultColumns: ['name', 'percentOff', 'startDate', 'endDate'],

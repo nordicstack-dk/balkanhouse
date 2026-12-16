@@ -1,5 +1,7 @@
 import type { CollectionConfig } from 'payload'
 
+import { nobody } from '@/access'
+
 /**
  * The rotating secrets that make visitor hashes irreversible.
  *
@@ -26,10 +28,10 @@ export const AnalyticsSalts: CollectionConfig = {
     description: 'Daily rotating salts for visitor hashing. Secret — not readable via the API.',
   },
   access: {
-    read: () => false,
-    create: () => false,
-    update: () => false,
-    delete: () => false,
+    read: nobody,
+    create: nobody,
+    update: nobody,
+    delete: nobody,
   },
   fields: [
     {

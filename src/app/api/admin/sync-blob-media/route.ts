@@ -4,6 +4,8 @@ import { NextResponse } from 'next/server'
 import { getPayloadClient } from '@/lib/payload'
 import { syncOrphanBlobMedia } from '@/lib/sync-orphan-blob-media'
 
+import { internalErrorResponse } from '../_lib/error-response'
+
 export async function POST(request: Request) {
   try {
     const payload = await getPayloadClient()
@@ -24,8 +26,6 @@ export async function POST(request: Request) {
     const summary = await syncOrphanBlobMedia(payload, { replaceImages })
     return NextResponse.json(summary)
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : 'Sync failed'
-    console.error('[sync-blob-media]', error)
-    return NextResponse.json({ error: message }, { status: 500 })
+    return internalErrorResponse('sync-blob-media', error, 'Sync failed')
   }
 }

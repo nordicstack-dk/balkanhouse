@@ -4,6 +4,8 @@ import { NextResponse } from 'next/server'
 import { getRetentionStatus, purgeAnalytics } from '@/lib/analytics/purge'
 import { getPayloadClient } from '@/lib/payload'
 
+import { internalErrorResponse } from '../_lib/error-response'
+
 /**
  * Manual retention purge, triggered by the button on the statistics dashboard.
  *
@@ -35,8 +37,6 @@ export async function POST() {
 
     return NextResponse.json({ ...result, status })
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : 'Purge failed'
-    console.error('[purge-analytics]', error)
-    return NextResponse.json({ error: message }, { status: 500 })
+    return internalErrorResponse('purge-analytics', error, 'Purge failed')
   }
 }
