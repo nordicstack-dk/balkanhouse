@@ -10,6 +10,7 @@ import {
 import { customerFillInUpdate, validateCheckoutInput } from '@/lib/orders/checkout-input'
 import { businessInfoFromSettings, deliveryCostDkk, type BusinessInfo } from '@/lib/business-info'
 import type { CartItem } from '@/lib/cart'
+import { readRequestHeaders, recordOrderPlaced } from '@/lib/analytics/server-events'
 import { sendOrderReceived } from '@/lib/email/send-order-email'
 import { createLogger, maskEmail } from '@/lib/log'
 import { applyPromo } from '@/lib/pricing'
@@ -79,6 +80,21 @@ export type CreateOrderResult =
 export type CreateOrderDeps = {
   payload?: Payload
   getPromotions?: () => Promise<Promotion[]>
+  /** Records the analytics `order_placed` event; tests inject a spy. */
+  trackOrderPlaced?: () => Promise<unknown>
+}
+
+/**
+ * Binds the server-side `order_placed` analytics event to the current request
+ * (security review INPUT-6). The headers are read now, inside the action's
+ * request scope; the write itself runs after the response. Null outside a
+ * request (scripts, tests): nothing is recorded.
+ */
+async function orderPlacedTrackerFromRequest(
+  locale: string,
+): Promise<(() => Promise<unknown>) | null> {
+  const headers = await readRequestHeaders()
+  return headers ? () => recordOrderPlaced(headers, { locale }) : null
 }
 
 /**
@@ -360,6 +376,25 @@ export async function createOrder(
     } catch {
       // Not inside a request scope (e.g. the smoke-test script) — send inline.
       void dispatchOrderEmail()
+    }
+
+    // Close the analytics funnel here, once per created order, instead of
+    // trusting a beacon from the confirmation page (security review INPUT-6).
+    // Best effort: a failure is logged and never affects the order.
+    try {
+      const track = deps.trackOrderPlaced ?? (await orderPlacedTrackerFromRequest(locale))
+      if (track) {
+        const recordAnalytics = () =>
+          track().catch((err) => log.warn('order_placed analytics failed', { err }))
+        try {
+          after(recordAnalytics)
+        } catch {
+          // No request scope (tests, scripts): run it inline.
+          await recordAnalytics()
+        }
+      }
+    } catch (err) {
+      log.warn('order_placed analytics skipped', { err })
     }
 
     return {

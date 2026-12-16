@@ -47,14 +47,32 @@ export type CollectBody = {
 
 export type IngestResult =
   | { stored: true }
-  | { stored: false; reason: 'opted_out' | 'bot' | 'invalid' | 'rate_limited' | 'error' }
+  | {
+      stored: false
+      reason: 'opted_out' | 'bot' | 'invalid' | 'rate_limited' | 'error' | 'disabled'
+    }
 
+/**
+ * `order_placed` is deliberately absent (security review INPUT-6): anyone can
+ * post to this endpoint, so a beacon-borne "sale" proves nothing. It is
+ * recorded server-side when an order is actually created (server-events.ts).
+ */
 const VALID_TYPES: ReadonlySet<string> = new Set([
   ANALYTICS_EVENT.PAGEVIEW,
   ANALYTICS_EVENT.ADD_TO_CART,
-  ANALYTICS_EVENT.ORDER_PLACED,
   'duration',
 ])
+
+/**
+ * Kill switch: ANALYTICS_INGEST_DISABLED=true drops every event before any
+ * database work (no event row, no daily salt, no traffic-triggered purge).
+ * Meant for local runs whose .env points at a real database, so browsing the
+ * storefront there writes nothing. Applies to the beacon and to server-side
+ * events alike.
+ */
+export function analyticsIngestDisabled(): boolean {
+  return process.env.ANALYTICS_INGEST_DISABLED === 'true'
+}
 
 /**
  * Best-effort flood control, per warm instance.
@@ -256,6 +274,16 @@ export async function ingest(
           : null
 
     const productId = await resolveProductId(sku)
+
+    // The cart lives in the browser, so add-to-cart has no server-side signal
+    // and stays a beacon event. It must at least name a real product (INPUT-6):
+    // a made-up SKU is not stored, so forged rows cannot invent products and
+    // every stored one counts against a real catalogue entry. What remains
+    // forgeable (real SKUs, many IPs) is bounded by the per-IP limiter above
+    // and by an edge rate limit on this route.
+    if (input.type === ANALYTICS_EVENT.ADD_TO_CART && productId === null) {
+      return { stored: false, reason: 'invalid' }
+    }
 
     const payload = await getPayloadClient()
     await payload.create({

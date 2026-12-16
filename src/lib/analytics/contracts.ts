@@ -22,7 +22,7 @@ export const ANALYTICS_EVENT = {
   PAGEVIEW: 'pageview',
   /** A product was added to the cart, from anywhere in the storefront. */
   ADD_TO_CART: 'add_to_cart',
-  /** The order confirmation page was reached — the end of the funnel. */
+  /** An order was created — the end of the funnel. Server-side only (INPUT-6). */
   ORDER_PLACED: 'order_placed',
 } as const
 

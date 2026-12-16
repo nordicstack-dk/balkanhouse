@@ -1,4 +1,3 @@
-import { OrderPlacedTracker } from '@/components/analytics/OrderPlacedTracker'
 import { ORDER_STATUS } from '@/lib/contracts'
 import { maskEmail } from '@/lib/log'
 import { parseOrderNumberParam } from '@/lib/orders/order-number'
@@ -115,9 +114,9 @@ export default async function CheckoutConfirmationPage({ params, searchParams }:
 
   return (
     <div className="rounded-shell mx-auto max-w-lg bg-paper p-10 text-center shadow-lift ring-1 ring-line/60">
-      {/* Closes the analytics funnel. Only fires for an order that exists, so a
-          made-up ?order= value is not counted as a sale (audit item 14). */}
-      {lookup === 'found' && <OrderPlacedTracker />}
+      {/* No analytics event here: order_placed is recorded server-side when the
+          order is created (security review INPUT-6), so a page view, a refresh
+          or a forged beacon is never counted as a sale. */}
       {/* Drawn check in its own well — the ✓ glyph rendered at a different weight
           and baseline in every font that happened to serve it. */}
       <div
