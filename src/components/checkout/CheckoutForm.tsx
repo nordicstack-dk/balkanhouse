@@ -8,7 +8,7 @@ import { submitCheckout } from '@/app/(frontend)/actions/checkout'
 import { useCart } from '@/components/cart/CartProvider'
 import { Link, useRouter } from '@/i18n/navigation'
 import { SHIPPING_METHOD, type ShippingMethod } from '@/lib/contracts'
-import { applyPromo, formatPriceDkk } from '@/lib/pricing'
+import { applyPromo, formatPriceDkk, fromOre, toOre } from '@/lib/pricing'
 import { cartSubtotal } from '@/lib/cart'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { Spinner } from '@/components/ui/Spinner'
@@ -17,7 +17,18 @@ import { WovenMark } from '@/components/ui/WovenMark'
 const inputClassName =
   'w-full rounded-core bg-paper px-3.5 py-2.5 text-text shadow-soft ring-1 ring-line outline-none transition-shadow duration-300 ease-glide placeholder:text-text-muted/55 focus:ring-2 focus:ring-burgundy'
 
-export function CheckoutForm() {
+type CheckoutFormProps = {
+  /** Flat home-delivery price from Site Settings; null when none is set (item 28). */
+  deliveryPriceDkk?: number | null
+  pickupAddress?: string | null
+  pickupHours?: string | null
+}
+
+export function CheckoutForm({
+  deliveryPriceDkk = null,
+  pickupAddress = null,
+  pickupHours = null,
+}: CheckoutFormProps = {}) {
   const t = useTranslations('checkout')
   const locale = useLocale()
   const router = useRouter()
@@ -115,6 +126,10 @@ export function CheckoutForm() {
   }
 
   const subtotal = cartSubtotal(items)
+  // The server adds the same delivery price (createOrder); pickup is free.
+  const shippingDkk =
+    shippingMethod === SHIPPING_METHOD.DELIVERY && deliveryPriceDkk != null ? deliveryPriceDkk : 0
+  const expectedTotal = fromOre(toOre(subtotal) + toOre(shippingDkk))
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -158,7 +173,7 @@ export function CheckoutForm() {
 
     // The order is placed. If the server's total differs from what the cart
     // showed (a promotion ended, a price changed), say so before redirecting.
-    if (Math.abs(result.totalDkk - subtotal) >= 0.005) {
+    if (Math.abs(result.totalDkk - expectedTotal) >= 0.005) {
       clearCart()
       setPriceUpdate({ orderNumber: result.orderNumber, totalDkk: result.totalDkk })
       return
@@ -283,6 +298,11 @@ export function CheckoutForm() {
                 <span className="block font-medium text-text">{t('shippingDelivery')}</span>
                 <span className="mt-0.5 block text-sm text-text-muted">
                   {t('shippingDeliveryHint')}
+                  {deliveryPriceDkk != null && (
+                    <span className="bh-nums block font-medium text-text">
+                      {formatPriceDkk(deliveryPriceDkk)}
+                    </span>
+                  )}
                 </span>
               </span>
             </label>
@@ -360,6 +380,22 @@ export function CheckoutForm() {
             </div>
 
             <p className="text-sm text-text-muted">{t('pickupInfo')}</p>
+            {(pickupAddress || pickupHours) && (
+              <dl className="space-y-1 text-sm text-text-muted">
+                {pickupAddress && (
+                  <div>
+                    <dt className="inline font-medium text-text">{t('pickupAddress')}: </dt>
+                    <dd className="inline whitespace-pre-line">{pickupAddress}</dd>
+                  </div>
+                )}
+                {pickupHours && (
+                  <div>
+                    <dt className="inline font-medium text-text">{t('pickupHours')}: </dt>
+                    <dd className="inline whitespace-pre-line">{pickupHours}</dd>
+                  </div>
+                )}
+              </dl>
+            )}
           </>
         )}
 
@@ -446,10 +482,29 @@ export function CheckoutForm() {
             )
           })}
         </ul>
-        <div className="mt-4 flex justify-between border-t border-line pt-4 text-lg font-bold">
-          <span>{t('subtotal')}</span>
-          <span className="bh-nums tracking-tight text-burgundy">{formatPriceDkk(subtotal)}</span>
-        </div>
+        {shippingDkk > 0 ? (
+          <>
+            <div className="mt-4 flex justify-between border-t border-line pt-4 text-sm">
+              <span>{t('subtotal')}</span>
+              <span className="bh-nums">{formatPriceDkk(subtotal)}</span>
+            </div>
+            <div className="mt-1 flex justify-between text-sm">
+              <span>{t('shippingCost')}</span>
+              <span className="bh-nums">{formatPriceDkk(shippingDkk)}</span>
+            </div>
+            <div className="mt-2 flex justify-between text-lg font-bold">
+              <span>{t('total')}</span>
+              <span className="bh-nums tracking-tight text-burgundy">
+                {formatPriceDkk(expectedTotal)}
+              </span>
+            </div>
+          </>
+        ) : (
+          <div className="mt-4 flex justify-between border-t border-line pt-4 text-lg font-bold">
+            <span>{t('subtotal')}</span>
+            <span className="bh-nums tracking-tight text-burgundy">{formatPriceDkk(subtotal)}</span>
+          </div>
+        )}
         <p className="mt-2 text-sm text-text-muted">{t('paymentLater')}</p>
       </div>
     </form>

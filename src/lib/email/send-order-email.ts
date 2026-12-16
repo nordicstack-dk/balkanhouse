@@ -9,7 +9,8 @@ import {
   paymentLinkEmail,
 } from '@/lib/email/templates/order-emails'
 import type { Payload } from 'payload'
-import type { Order } from '@/payload-types'
+import { businessInfoFromSettings, type BusinessInfo } from '@/lib/business-info'
+import type { Order, Setting } from '@/payload-types'
 
 const log = createLogger('email')
 
@@ -39,32 +40,37 @@ async function resolvePayload(options?: SendOrderEmailOptions): Promise<Payload>
 }
 
 const EMAIL_PATTERN = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/
-const REPLY_TO_TTL_MS = 5 * 60 * 1000
-let replyToCache: { value: string | null; at: number } | null = null
+const SETTINGS_TTL_MS = 5 * 60 * 1000
+type ShopSettings = { replyTo: string | null; business: BusinessInfo }
+let settingsCache: { value: ShopSettings; at: number } | null = null
 
 /**
- * Reply-to address for order emails (audit item 19): `RESEND_REPLY_TO` when
- * set, otherwise the support email from Site Settings when one is filled in.
- * The templates tell customers to reply; without this a reply goes to the
- * sender address. Omitted when neither holds a valid address.
+ * What order emails take from Site Settings, cached for a few minutes:
+ * - reply-to (audit item 19): `RESEND_REPLY_TO` when set, otherwise the
+ *   support email, when one is filled in. The templates tell customers to
+ *   reply; without this a reply goes to the sender address.
+ * - business and pickup details (items 26, 28), rendered only when filled in.
  */
-async function resolveReplyTo(options?: SendOrderEmailOptions): Promise<string | null> {
-  const fromEnv = process.env.RESEND_REPLY_TO?.trim()
-  if (fromEnv) return EMAIL_PATTERN.test(fromEnv) ? fromEnv : null
-
-  if (replyToCache && Date.now() - replyToCache.at < REPLY_TO_TTL_MS) return replyToCache.value
-  let value: string | null = null
+async function resolveShopSettings(options?: SendOrderEmailOptions): Promise<ShopSettings> {
+  if (settingsCache && Date.now() - settingsCache.at < SETTINGS_TTL_MS) return settingsCache.value
+  let settings: Partial<Setting> | null = null
   try {
     const payload = await resolvePayload(options)
-    const settings = (await payload.findGlobal({ slug: 'settings', depth: 0 })) as {
-      email?: string | null
-    }
-    const email = settings?.email?.trim()
-    value = email && EMAIL_PATTERN.test(email) ? email : null
+    settings = (await payload.findGlobal({ slug: 'settings', depth: 0 })) as Partial<Setting>
   } catch (err) {
-    log.warn('could not read Settings for reply-to; sending without it', { err })
+    log.warn('could not read Settings; sending without reply-to and business details', { err })
   }
-  replyToCache = { value, at: Date.now() }
+  const fromEnv = process.env.RESEND_REPLY_TO?.trim()
+  const support = settings?.email?.trim()
+  const replyTo = fromEnv
+    ? EMAIL_PATTERN.test(fromEnv)
+      ? fromEnv
+      : null
+    : support && EMAIL_PATTERN.test(support)
+      ? support
+      : null
+  const value = { replyTo, business: businessInfoFromSettings(settings) }
+  settingsCache = { value, at: Date.now() }
   return value
 }
 
@@ -130,7 +136,7 @@ async function sendOrderEmail(params: SendOrderEmailParams): Promise<SendOrderEm
     return fail('not_configured')
   }
 
-  const replyTo = await resolveReplyTo(options)
+  const { replyTo } = await resolveShopSettings(options)
   log.info('sending', { emailType, to: masked, orderId: order.id, from: getFromEmail() })
 
   try {
@@ -186,15 +192,16 @@ function recipient(order: Order): string | null {
 async function sendTo(
   order: Order,
   emailType: EmailType,
-  build: () => { subject: string; html: string },
+  build: (business: BusinessInfo) => { subject: string; html: string },
   options?: SendOrderEmailOptions,
 ): Promise<SendOrderEmailResult> {
+  const { business } = await resolveShopSettings(options)
   const to = recipient(order)
   if (!to) {
     log.warn('skipping send: order has no customer email', { orderId: order.id, emailType })
     let subject = ''
     try {
-      subject = build().subject
+      subject = build(business).subject
     } catch {
       // An incomplete order may not render; the failed row matters more.
     }
@@ -209,7 +216,7 @@ async function sendTo(
     })
     return { ok: false, error: 'missing_email' }
   }
-  const { subject, html } = build()
+  const { subject, html } = build(business)
   return sendOrderEmail({ order, emailType, to, subject, html, options })
 }
 
@@ -217,7 +224,7 @@ export async function sendOrderReceived(
   order: Order,
   options?: SendOrderEmailOptions,
 ): Promise<SendOrderEmailResult> {
-  return sendTo(order, EMAIL_TYPE.ORDER_RECEIVED, () => orderReceivedEmail(order), options)
+  return sendTo(order, EMAIL_TYPE.ORDER_RECEIVED, (b) => orderReceivedEmail(order, b), options)
 }
 
 export async function sendPaymentLink(
@@ -228,7 +235,7 @@ export async function sendPaymentLink(
   return sendTo(
     order,
     EMAIL_TYPE.PAYMENT_LINK,
-    () => paymentLinkEmail(order, paymentLinkUrl),
+    (b) => paymentLinkEmail(order, paymentLinkUrl, b),
     options,
   )
 }
@@ -237,24 +244,24 @@ export async function sendPaymentConfirmed(
   order: Order,
   options?: SendOrderEmailOptions,
 ): Promise<SendOrderEmailResult> {
-  return sendTo(order, EMAIL_TYPE.PAYMENT_CONFIRMED, () => paymentConfirmedEmail(order), options)
+  return sendTo(order, EMAIL_TYPE.PAYMENT_CONFIRMED, (b) => paymentConfirmedEmail(order, b), options)
 }
 
 export async function sendOrderShipped(
   order: Order,
   options?: SendOrderEmailOptions,
 ): Promise<SendOrderEmailResult> {
-  return sendTo(order, EMAIL_TYPE.ORDER_SHIPPED, () => orderShippedEmail(order), options)
+  return sendTo(order, EMAIL_TYPE.ORDER_SHIPPED, (b) => orderShippedEmail(order, b), options)
 }
 
 export async function sendOrderCancelled(
   order: Order,
   options?: SendOrderEmailOptions,
 ): Promise<SendOrderEmailResult> {
-  return sendTo(order, EMAIL_TYPE.ORDER_CANCELLED, () => orderCancelledEmail(order), options)
+  return sendTo(order, EMAIL_TYPE.ORDER_CANCELLED, (b) => orderCancelledEmail(order, b), options)
 }
 
 /** Test hook: forget the cached reply-to address. */
 export function resetReplyToCacheForTests(): void {
-  replyToCache = null
+  settingsCache = null
 }

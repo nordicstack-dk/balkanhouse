@@ -415,6 +415,7 @@ Verdict key: **Confirmed** = the claim holds as written. **Partly confirmed** = 
 ## E. Legal (Danish shop)
 
 - [ ] 26. No legal name, address or CVR anywhere, and the footer phone is a placeholder
+  - **Partly fixed in batch 9** (code only): Settings has empty optional fields for legal name, street, postal code, city and CVR (8-digit check); the footer, the contact page and the order-email footer show them only when filled in. Remaining (owner): the real values, and a real phone number (the `+45 00 00 00 00` default and message placeholder were left as they are; no company data was invented).
   - **Verdict:** Confirmed.
   - **Severity:** High (keep).
   - **Evidence:**
@@ -442,6 +443,7 @@ Verdict key: **Confirmed** = the claim holds as written. **Partly confirmed** = 
     - **Needs the owner:** the terms text, ideally reviewed by a Danish adviser. Batch 9.
 
 - [ ] 28. Delivery cost not shown before the order; no "incl. moms"; the paid email is not a receipt; pickup emails lack address and hours; the link email lacks an expiry
+  - **Partly fixed in batch 9**: optional Settings fields for a flat home-delivery price and the pickup address and hours; checkout shows the price (and a subtotal/delivery/total breakdown) and the pickup details, `createOrder` adds the price to delivery orders only (0 kr when unset, as before), and pickup emails include address and hours, all only when filled in. Remaining (owner): the actual prices/rules (free-above threshold not built), "incl. moms" wording, a VAT line and receipt details in the paid email, and the link-expiry wording.
   - **Verdict:** Confirmed.
   - **Severity:** High (keep).
   - **Evidence:**
@@ -459,6 +461,7 @@ Verdict key: **Confirmed** = the claim holds as written. **Partly confirmed** = 
     - Batch 9; the shipping rule touches `create-order.ts`, so sequence it after batch 3.
 
 - [ ] 29. Privacy page lacks GDPR Art. 13 items for orders and customers; no retention; the cookie text is wrong; salt retention is about 72 h against a promised 48 h, and the purge is traffic-triggered
+  - **Partly fixed in batch 9** (code parts): salt purge uses `day <= cutoff` (salt gone within 48 h of its day, matching the promise; the status query too); the existing cron route also runs `purgeAnalytics`, so retention no longer depends on traffic; the cookie paragraph now names the basket in local storage and the `NEXT_LOCALE` language cookie (ro/da/en). Remaining (owner): the Art. 13 text for orders and customers, retention periods and the anonymisation job, controller details.
   - **Verdict:** Confirmed.
   - **Severity:** Medium (keep).
   - **Evidence:**
@@ -476,7 +479,8 @@ Verdict key: **Confirmed** = the claim holds as written. **Partly confirmed** = 
     - **Needs the owner:** the retention period (bookkeeping law requires 5 years for orders) and controller details (item 26).
     - Batch 9; the cron call touches `src/app/api/cron/*`, which batch 1 does not edit.
 
-- [ ] 30. Allergen labels are English on every locale
+- [x] 30. Allergen labels are English on every locale
+  - **Fixed in batch 9**, `AllergenList` uses `allergens.<code>` message keys translated in ro/da/en (EU Annex II names); admin labels unchanged.
   - **Verdict:** Confirmed.
   - **Severity:** Medium (keep; legal for Danish food sales).
   - **Evidence:** `enums.ts:73-88` labels are English. `AllergenList.tsx:4-6,17-19` renders `ALLERGEN_EU_OPTIONS.label` without translation, used at `produs/[slug]/page.tsx:134`.
@@ -631,6 +635,7 @@ Verdict key: **Confirmed** = the claim holds as written. **Partly confirmed** = 
     - Do it before a second account is created. Touches `Users.ts`, which batch 7 also edits, so sequence after it.
 
 - [ ] 41. No unit tests for `createOrder`, webhook mapping, the cron, or a 403 regression on `/api/orders`; no CI
+  - **Partly addressed alongside batches 1–9**: new spec files for the webhook mapping and apply logic, the transition table, the payment-link claim, `createOrder` (limits, no-overwrite, delivery price), email failure rows, import, promotions/money, the analytics limiter and the test-DB guard; `api.int.spec.ts` now checks anonymous 403s. They were executed here with a small Vitest-compatible shim under `tsx` (Vitest cannot start in this worktree). Remaining: an `expirePaymentLinks` test (it needs dependency injection) and a GitHub Actions workflow once a test database exists.
   - **Verdict:** Confirmed.
   - **Severity:** Medium (keep).
   - **Evidence:**

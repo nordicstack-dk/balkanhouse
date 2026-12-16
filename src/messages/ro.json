@@ -128,7 +128,11 @@
     "priceUpdatedMessage": "Unele prețuri s-au schimbat de când ai adăugat produsele în coș. Totalul comenzii tale este {total}.",
     "priceUpdatedContinue": "Continuă",
     "confirmationTotal": "Total comandă",
-    "confirmationEmail": "Confirmarea a fost trimisă la"
+    "confirmationEmail": "Confirmarea a fost trimisă la",
+    "pickupAddress": "Adresa de ridicare",
+    "pickupHours": "Program",
+    "shippingCost": "Livrare",
+    "total": "Total"
   },
   "about": {
     "title": "Despre noi",
@@ -149,7 +153,8 @@
     "email": "Email",
     "phone": "Telefon",
     "emailValue": "contact@balkanhouse.dk",
-    "phoneValue": "+45 00 00 00 00"
+    "phoneValue": "+45 00 00 00 00",
+    "company": "Date firmă"
   },
   "footer": {
     "tagline": "Produse românești autentice în Danemarca",
@@ -180,7 +185,7 @@
     "keyTitle": "De ce nu puteți fi identificat",
     "keyBody": "Codul unic se calculează cu un secret care se schimbă în fiecare zi și este șters după 48 de ore. După ștergerea lui, nimeni — nici noi — nu mai poate afla cui îi aparțineau datele, iar vizita de azi nu poate fi legată de cea de mâine. Datele brute se șterg complet după 90 de zile.",
     "cookiesTitle": "Module cookie",
-    "cookiesBody": "Nu folosim module cookie pentru statistici. Singurul lucru păstrat în browserul dumneavoastră este coșul de cumpărături, necesar pentru ca magazinul să funcționeze.",
+    "cookiesBody": "Nu folosim module cookie pentru statistici. Browserul dumneavoastră păstrează doar coșul de cumpărături (în memoria locală a browserului) și un cookie de limbă (NEXT_LOCALE) care reține limba aleasă. Ambele sunt necesare pentru ca magazinul să funcționeze.",
     "optOutTitle": "Dacă nu doriți să fiți măsurat",
     "optOutBody": "Activați semnalul „Global Privacy Control” sau „Do Not Track” din browser. Le respectăm pe amândouă: browserul nu trimite nimic, iar serverul nostru ignoră cererea. Nu aveți nevoie de cont și nu trebuie să ne cereți nimic.",
     "rightsTitle": "Drepturile dumneavoastră",
@@ -193,5 +198,21 @@
     "message": "Pagina nu a putut fi încărcată. Încearcă din nou peste câteva momente.",
     "retry": "Reîncearcă",
     "home": "Pagina principală"
+  },
+  "allergens": {
+    "gluten": "Gluten",
+    "crustaceans": "Crustacee",
+    "eggs": "Ouă",
+    "fish": "Pește",
+    "peanuts": "Arahide",
+    "soybeans": "Soia",
+    "milk": "Lapte",
+    "nuts": "Fructe cu coajă lemnoasă",
+    "celery": "Țelină",
+    "mustard": "Muștar",
+    "sesame": "Susan",
+    "sulphites": "Dioxid de sulf și sulfiți",
+    "lupin": "Lupin",
+    "molluscs": "Moluște"
   }
 }

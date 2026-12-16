@@ -19,7 +19,7 @@ export function emailButton(href: string, label: string): string {
 
 export function emailLayout(
   content: string,
-  opts: { lang?: string; tagline?: string } = {},
+  opts: { lang?: string; tagline?: string; legal?: string | null } = {},
 ): string {
   const lang = opts.lang ?? 'ro'
   const tagline = opts.tagline ?? 'Balkan House · Produse balcanice de calitate'
@@ -47,7 +47,7 @@ export function emailLayout(
           </tr>
           <tr>
             <td style="padding:16px 24px;background-color:${BRAND.cream};border-top:1px solid ${BRAND.creamDark};text-align:center;font-size:12px;color:${BRAND.textMuted};">
-              ${escapeHtml(tagline)}
+              ${escapeHtml(tagline)}${opts.legal ? `<br>${escapeHtml(opts.legal)}` : ''}
             </td>
           </tr>
         </table>

@@ -1,6 +1,7 @@
 import { SHIPPING_METHOD, UNIT, type Unit } from '@/lib/contracts'
 import { computeOrderTotals } from '@/lib/orders/order-totals'
 import { formatPriceDkk } from '@/lib/pricing'
+import { legalLine, type BusinessInfo } from '@/lib/business-info'
 import type { Order } from '@/payload-types'
 
 import { emailButton, emailLayout, escapeHtml } from './layout'
@@ -16,8 +17,18 @@ function messagesFor(order: Order): EmailMessages {
   return emailMessages(orderLocale(order))
 }
 
-function layoutFor(order: Order, m: EmailMessages, content: string): string {
-  return emailLayout(content, { lang: m.lang, tagline: m.layoutTagline })
+function layoutFor(
+  order: Order,
+  m: EmailMessages,
+  content: string,
+  business?: BusinessInfo,
+): string {
+  // Legal name, address and CVR from Site Settings, only when filled in (item 26).
+  return emailLayout(content, {
+    lang: m.lang,
+    tagline: m.layoutTagline,
+    legal: business ? legalLine(business) : null,
+  })
 }
 
 function customerName(order: Order): string {
@@ -36,7 +47,7 @@ function shippingMethodLabel(order: Order, m: EmailMessages): string {
  * A "shipping method" block reflecting what the customer actually chose,
  * including the delivery address for home-delivery orders.
  */
-function shippingBlock(order: Order, m: EmailMessages): string {
+function shippingBlock(order: Order, m: EmailMessages, business?: BusinessInfo): string {
   const addr = order.customerAddress
   const addressLine =
     isDelivery(order) && addr
@@ -53,9 +64,22 @@ function shippingBlock(order: Order, m: EmailMessages): string {
     ? `<br><span style="color:#5c4a42;">${escapeHtml(addressLine)}</span>`
     : ''
 
+  // Where and when to collect, from Site Settings, only when filled in (item 28).
+  const pickupLines =
+    !isDelivery(order) && business
+      ? [
+          business.pickupAddress
+            ? `<br><strong>${escapeHtml(m.common.pickupAddress)}:</strong> ${escapeHtml(business.pickupAddress)}`
+            : '',
+          business.pickupHours
+            ? `<br><strong>${escapeHtml(m.common.pickupHours)}:</strong> ${escapeHtml(business.pickupHours)}`
+            : '',
+        ].join('')
+      : ''
+
   return `
     <p style="margin:16px 0 0;color:#5c4a42;line-height:1.6;font-size:14px;">
-      <strong>${escapeHtml(m.common.shippingMethod)}:</strong> ${escapeHtml(shippingMethodLabel(order, m))}${addressHtml}
+      <strong>${escapeHtml(m.common.shippingMethod)}:</strong> ${escapeHtml(shippingMethodLabel(order, m))}${addressHtml}${pickupLines}
     </p>
   `.trim()
 }
@@ -227,7 +251,7 @@ function orderReference(order: Order): string {
   `.trim()
 }
 
-export function orderReceivedEmail(order: Order): { subject: string; html: string } {
+export function orderReceivedEmail(order: Order, business?: BusinessInfo): { subject: string; html: string } {
   const m = messagesFor(order)
   const subject = m.received.subject(order.orderNumber)
 
@@ -239,16 +263,20 @@ export function orderReceivedEmail(order: Order): { subject: string; html: strin
     <p style="margin:0 0 4px;font-size:13px;color:#5c4a42;">${escapeHtml(m.common.orderNumber)}</p>
     ${orderReference(order)}
     ${lineItemsTable(order, m)}
-    ${shippingBlock(order, m)}
+    ${shippingBlock(order, m, business)}
     <p style="margin:16px 0 0;color:#5c4a42;line-height:1.6;font-size:14px;">
       ${escapeHtml(m.received.followup)}
     </p>
   `
 
-  return { subject, html: layoutFor(order, m, content) }
+  return { subject, html: layoutFor(order, m, content, business) }
 }
 
-export function paymentLinkEmail(order: Order, paymentLinkUrl: string): { subject: string; html: string } {
+export function paymentLinkEmail(
+  order: Order,
+  paymentLinkUrl: string,
+  business?: BusinessInfo,
+): { subject: string; html: string } {
   const m = messagesFor(order)
   const subject = m.paymentLink.subject(order.orderNumber)
 
@@ -260,7 +288,7 @@ export function paymentLinkEmail(order: Order, paymentLinkUrl: string): { subjec
     <p style="margin:0 0 4px;font-size:13px;color:#5c4a42;">${escapeHtml(m.common.orderNumber)}</p>
     ${orderReference(order)}
     ${lineItemsTable(order, m)}
-    ${shippingBlock(order, m)}
+    ${shippingBlock(order, m, business)}
     ${emailButton(paymentLinkUrl, m.paymentLink.button)}
     <p style="margin:24px 0 0;color:#5c4a42;line-height:1.6;font-size:13px;">
       ${escapeHtml(m.paymentLink.fallback)}<br>
@@ -268,10 +296,10 @@ export function paymentLinkEmail(order: Order, paymentLinkUrl: string): { subjec
     </p>
   `
 
-  return { subject, html: layoutFor(order, m, content) }
+  return { subject, html: layoutFor(order, m, content, business) }
 }
 
-export function paymentConfirmedEmail(order: Order): { subject: string; html: string } {
+export function paymentConfirmedEmail(order: Order, business?: BusinessInfo): { subject: string; html: string } {
   const m = messagesFor(order)
   const subject = m.paymentConfirmed.subject(order.orderNumber)
 
@@ -283,16 +311,16 @@ export function paymentConfirmedEmail(order: Order): { subject: string; html: st
     <p style="margin:0 0 4px;font-size:13px;color:#5c4a42;">${escapeHtml(m.common.orderNumber)}</p>
     ${orderReference(order)}
     ${lineItemsTable(order, m)}
-    ${shippingBlock(order, m)}
+    ${shippingBlock(order, m, business)}
     <p style="margin:16px 0 0;color:#5c4a42;line-height:1.6;font-size:14px;">
       ${escapeHtml(isDelivery(order) ? m.paymentConfirmed.readyDelivery : m.paymentConfirmed.readyPickup)}
     </p>
   `
 
-  return { subject, html: layoutFor(order, m, content) }
+  return { subject, html: layoutFor(order, m, content, business) }
 }
 
-export function orderShippedEmail(order: Order): { subject: string; html: string } {
+export function orderShippedEmail(order: Order, business?: BusinessInfo): { subject: string; html: string } {
   const m = messagesFor(order)
   const delivery = isDelivery(order)
 
@@ -321,13 +349,13 @@ export function orderShippedEmail(order: Order): { subject: string; html: string
     </p>
     ${trackingBlock}
     ${lineItemsTable(order, m)}
-    ${shippingBlock(order, m)}
+    ${shippingBlock(order, m, business)}
   `
 
-  return { subject, html: layoutFor(order, m, content) }
+  return { subject, html: layoutFor(order, m, content, business) }
 }
 
-export function orderCancelledEmail(order: Order): { subject: string; html: string } {
+export function orderCancelledEmail(order: Order, business?: BusinessInfo): { subject: string; html: string } {
   const m = messagesFor(order)
   const subject = m.cancelled.subject(order.orderNumber)
 
@@ -343,5 +371,5 @@ export function orderCancelledEmail(order: Order): { subject: string; html: stri
     </p>
   `
 
-  return { subject, html: layoutFor(order, m, content) }
+  return { subject, html: layoutFor(order, m, content, business) }
 }

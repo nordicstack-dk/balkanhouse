@@ -1,13 +1,16 @@
 import { useTranslations } from 'next-intl'
 
 import { Link } from '@/i18n/navigation'
+import { legalLine, type BusinessInfo } from '@/lib/business-info'
 
 type FooterProps = {
   supportEmail?: string | null
   supportPhone?: string | null
+  /** From Site Settings; each part shown only when filled in (audit item 26). */
+  business?: BusinessInfo
 }
 
-export function Footer({ supportEmail, supportPhone }: FooterProps) {
+export function Footer({ supportEmail, supportPhone, business }: FooterProps) {
   const t = useTranslations('footer')
   const tNav = useTranslations('nav')
   const tContact = useTranslations('contact')
@@ -81,6 +84,9 @@ export function Footer({ supportEmail, supportPhone }: FooterProps) {
       </div>
       <div className="border-t border-cream/10 py-5 text-center text-xs tracking-wide text-cream/55">
         © {new Date().getFullYear()} Balkan House
+        {business && legalLine(business) && (
+          <span className="mt-1 block">{legalLine(business)}</span>
+        )}
       </div>
     </footer>
   )

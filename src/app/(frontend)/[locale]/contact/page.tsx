@@ -2,6 +2,7 @@ import { getTranslations, setRequestLocale } from 'next-intl/server'
 
 import { RichTextContent } from '@/components/ui/RichTextContent'
 import type { Locale } from '@/i18n/routing'
+import { businessInfoFromSettings } from '@/lib/business-info'
 import { getContactContent, getSiteSettings } from '@/lib/storefront'
 import { isLexicalEmpty } from '@/lib/richtext'
 
@@ -24,6 +25,9 @@ export default async function ContactPage({ params }: Props) {
   const phone = settings.phone?.trim() || t('phoneValue')
   const hasIntro = !isLexicalEmpty(content.intro)
   const hasBody = !isLexicalEmpty(content.body)
+  // Shown only when filled in under Site Settings (audit item 26).
+  const business = businessInfoFromSettings(settings)
+  const hasBusiness = Boolean(business.legalName || business.address || business.cvr)
 
   return (
     <div className="max-w-3xl">
@@ -53,6 +57,14 @@ export default async function ContactPage({ params }: Props) {
           </a>
         </div>
       </div>
+      {hasBusiness && (
+        <address className="mt-8 not-italic leading-relaxed text-text-muted">
+          <p className="bh-label mb-2">{t('company')}</p>
+          {business.legalName && <span className="block font-medium text-text">{business.legalName}</span>}
+          {business.address && <span className="block">{business.address}</span>}
+          {business.cvr && <span className="bh-nums block">CVR {business.cvr}</span>}
+        </address>
+      )}
       {hasBody && <RichTextContent data={content.body} className="mt-8" />}
     </div>
   )

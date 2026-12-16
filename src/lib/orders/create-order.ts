@@ -2,11 +2,13 @@ import { after } from 'next/server'
 
 import {
   ORDER_STATUS,
+  SHIPPING_METHOD,
   STOCK_STATUS,
   isPublishedStock,
   type ShippingMethod,
 } from '@/lib/contracts'
 import { customerFillInUpdate, validateCheckoutInput } from '@/lib/orders/checkout-input'
+import { businessInfoFromSettings } from '@/lib/business-info'
 import type { CartItem } from '@/lib/cart'
 import { sendOrderReceived } from '@/lib/email/send-order-email'
 import { createLogger, maskEmail } from '@/lib/log'
@@ -198,6 +200,22 @@ async function upsertCustomer(
   return created.id
 }
 
+/**
+ * Flat home-delivery price from Site Settings (audit item 28), or 0 when none
+ * is configured (cost then communicated at confirmation, as before). Pickup is
+ * always free. A Settings read failure must not block checkout, so it falls
+ * back to 0 and logs.
+ */
+async function deliveryPriceDkk(payload: Payload): Promise<number> {
+  try {
+    const settings = await payload.findGlobal({ slug: 'settings', depth: 0 })
+    return businessInfoFromSettings(settings).deliveryPriceDkk ?? 0
+  } catch (err) {
+    log.warn('could not read the delivery price; using 0', { err })
+    return 0
+  }
+}
+
 export async function createOrder(
   input: CreateOrderInput,
   deps: CreateOrderDeps = {},
@@ -238,7 +256,8 @@ export async function createOrder(
       return { ok: false, error: 'unavailable_products' }
     }
 
-    const shippingCostDkk = 0
+    const shippingCostDkk =
+      shippingMethod === SHIPPING_METHOD.DELIVERY ? await deliveryPriceDkk(payload) : 0
     const { subtotalDkk, totalDkk } = computeOrderTotals({ lineItems, shippingCostDkk })
 
     // Best-effort customer link (audit F29): never fails checkout — the order

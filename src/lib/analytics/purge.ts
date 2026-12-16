@@ -43,6 +43,9 @@ const log = createLogger('analytics')
  * document API would page through tens of thousands of rows to do the same job.
  */
 
+// `day <= cutoff` (not `<`): on day D the salts of D-2 and older go, so a
+// salt is gone at most 48 h after its day ends, as the privacy page promises
+// (audit item 29). With `<` the D-2 salt survived into D+1 (about 72 h).
 const SALT_RETENTION_DAYS = 2
 
 type Pool = {
@@ -86,7 +89,7 @@ export async function purgeAnalytics(now: Date = new Date()): Promise<PurgeResul
   const events = await pool.query(`DELETE FROM analytics_events WHERE occurred_at < $1`, [
     cutoff.events.toISOString(),
   ])
-  const salts = await pool.query(`DELETE FROM analytics_salts WHERE day < $1`, [cutoff.salts])
+  const salts = await pool.query(`DELETE FROM analytics_salts WHERE day <= $1`, [cutoff.salts])
 
   const result: PurgeResult = {
     deletedEvents: events.rowCount ?? 0,
@@ -130,7 +133,7 @@ export async function getRetentionStatus(now: Date = new Date()): Promise<Retent
        (SELECT count(*) FROM analytics_events WHERE occurred_at < $1)::int        AS expired_events,
        (SELECT min(occurred_at) FROM analytics_events)                            AS oldest_event_at,
        (SELECT count(*) FROM analytics_salts)::int                                AS salts_held,
-       (SELECT count(*) FROM analytics_salts WHERE day < $2)::int                 AS stale_salts`,
+       (SELECT count(*) FROM analytics_salts WHERE day <= $2)::int                AS stale_salts`,
     [cutoff.events.toISOString(), cutoff.salts],
   )
 

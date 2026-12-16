@@ -14,6 +14,7 @@ import { Header } from '@/components/layout/Header'
 import { NavigationProgress } from '@/components/layout/NavigationProgress'
 import { CartProvider } from '@/components/cart/CartProvider'
 import { routing, type Locale } from '@/i18n/routing'
+import { businessInfoFromSettings } from '@/lib/business-info'
 import { localeAlternates } from '@/lib/seo'
 import { getServerUrl } from '@/lib/server-url'
 import { getSiteSettings } from '@/lib/storefront'
@@ -104,7 +105,11 @@ export default async function LocaleLayout({ children, params }: Props) {
               >
                 {children}
               </main>
-              <Footer supportEmail={settings.email} supportPhone={settings.phone} />
+              <Footer
+                supportEmail={settings.email}
+                supportPhone={settings.phone}
+                business={businessInfoFromSettings(settings)}
+              />
             </div>
           </CartProvider>
         </NextIntlClientProvider>

@@ -1002,7 +1002,7 @@ export interface PayloadMigrationsSelect<T extends boolean = true> {
   createdAt?: T;
 }
 /**
- * Site-wide contact details used in the footer, contact page, and anywhere the shop shows its own email or phone.
+ * Site-wide contact and business details. Business fields left empty are simply not shown; fill them in before relying on them.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "settings".
@@ -1010,13 +1010,30 @@ export interface PayloadMigrationsSelect<T extends boolean = true> {
 export interface Setting {
   id: number;
   /**
-   * Public support email address (shared across all languages).
+   * Public support email address (shared across all languages). Also the reply-to address of order emails.
    */
   email?: string | null;
   /**
    * Public support phone number (shared across all languages).
    */
   phone?: string | null;
+  legalName?: string | null;
+  addressLine?: string | null;
+  postalCode?: string | null;
+  city?: string | null;
+  cvr?: string | null;
+  /**
+   * Flat price added to home-delivery orders and shown at checkout. Leave empty to keep delivery at 0 kr (cost communicated at confirmation). Pickup is always free.
+   */
+  deliveryPriceDkk?: number | null;
+  /**
+   * Where customers collect pickup orders.
+   */
+  pickupAddress?: string | null;
+  /**
+   * For example: Mon–Fri 10–18, Sat 10–14.
+   */
+  pickupHours?: string | null;
   updatedAt?: string | null;
   createdAt?: string | null;
 }
@@ -1136,6 +1153,14 @@ export interface Contact {
 export interface SettingsSelect<T extends boolean = true> {
   email?: T;
   phone?: T;
+  legalName?: T;
+  addressLine?: T;
+  postalCode?: T;
+  city?: T;
+  cvr?: T;
+  deliveryPriceDkk?: T;
+  pickupAddress?: T;
+  pickupHours?: T;
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;

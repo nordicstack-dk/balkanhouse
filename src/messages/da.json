@@ -128,7 +128,11 @@
     "priceUpdatedMessage": "Nogle priser er ændret, siden du lagde varerne i kurven. Din ordre er på i alt {total}.",
     "priceUpdatedContinue": "Fortsæt",
     "confirmationTotal": "Ordretotal",
-    "confirmationEmail": "Bekræftelsen er sendt til"
+    "confirmationEmail": "Bekræftelsen er sendt til",
+    "pickupAddress": "Afhentningsadresse",
+    "pickupHours": "Åbningstider",
+    "shippingCost": "Levering",
+    "total": "I alt"
   },
   "about": {
     "title": "Om os",
@@ -149,7 +153,8 @@
     "email": "Email",
     "phone": "Telefon",
     "emailValue": "contact@balkanhouse.dk",
-    "phoneValue": "+45 00 00 00 00"
+    "phoneValue": "+45 00 00 00 00",
+    "company": "Virksomhed"
   },
   "footer": {
     "tagline": "Autentiske rumænske produkter i Danmark",
@@ -180,7 +185,7 @@
     "keyTitle": "Hvorfor du ikke kan identificeres",
     "keyBody": "Engangskoden beregnes med en hemmelighed, der skiftes hvert døgn og slettes efter 48 timer. Når den er slettet, kan ingen — heller ikke vi — finde ud af, hvem tallene hørte til, og ingen kan forbinde dagens besøg med morgendagens. Rådata slettes helt efter 90 dage.",
     "cookiesTitle": "Cookies",
-    "cookiesBody": "Vi bruger ikke cookies til statistik. Det eneste, der gemmes i din browser, er din indkøbskurv, som er nødvendig for, at butikken virker.",
+    "cookiesBody": "Vi bruger ikke cookies til statistik. Din browser gemmer kun din indkøbskurv (i browserens lokale lager) og en sprogcookie (NEXT_LOCALE), der husker det valgte sprog. Begge er nødvendige for, at butikken virker.",
     "optOutTitle": "Hvis du ikke vil måles",
     "optOutBody": "Slå „Global Privacy Control” eller „Do Not Track” til i din browser. Vi respekterer begge: browseren sender ingenting, og vores server afviser desuden anmodningen. Du skal hverken oprette en konto eller kontakte os.",
     "rightsTitle": "Dine rettigheder",
@@ -193,5 +198,21 @@
     "message": "Siden kunne ikke indlæses. Prøv igen om et øjeblik.",
     "retry": "Prøv igen",
     "home": "Forsiden"
+  },
+  "allergens": {
+    "gluten": "Gluten",
+    "crustaceans": "Krebsdyr",
+    "eggs": "Æg",
+    "fish": "Fisk",
+    "peanuts": "Jordnødder",
+    "soybeans": "Soja",
+    "milk": "Mælk",
+    "nuts": "Nødder",
+    "celery": "Selleri",
+    "mustard": "Sennep",
+    "sesame": "Sesamfrø",
+    "sulphites": "Svovldioxid og sulfitter",
+    "lupin": "Lupin",
+    "molluscs": "Bløddyr"
   }
 }

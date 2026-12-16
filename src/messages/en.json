@@ -128,7 +128,11 @@
     "priceUpdatedMessage": "Some prices changed since you added the items to your cart. Your order total is {total}.",
     "priceUpdatedContinue": "Continue",
     "confirmationTotal": "Order total",
-    "confirmationEmail": "Confirmation sent to"
+    "confirmationEmail": "Confirmation sent to",
+    "pickupAddress": "Pickup address",
+    "pickupHours": "Opening hours",
+    "shippingCost": "Delivery",
+    "total": "Total"
   },
   "about": {
     "title": "About us",
@@ -149,7 +153,8 @@
     "email": "Email",
     "phone": "Phone",
     "emailValue": "contact@balkanhouse.dk",
-    "phoneValue": "+45 00 00 00 00"
+    "phoneValue": "+45 00 00 00 00",
+    "company": "Company"
   },
   "footer": {
     "tagline": "Authentic Romanian products in Denmark",
@@ -180,7 +185,7 @@
     "keyTitle": "Why you cannot be identified",
     "keyBody": "The one-off code is calculated using a secret that changes every day and is deleted after 48 hours. Once it is gone, nobody — including us — can work out whose figures these were, and today’s visit cannot be connected to tomorrow’s. The raw records are deleted entirely after 90 days.",
     "cookiesTitle": "Cookies",
-    "cookiesBody": "We use no cookies for statistics. The only thing kept in your browser is your shopping basket, which the shop needs in order to work.",
+    "cookiesBody": "We use no cookies for statistics. Your browser keeps only your shopping basket (in the browser’s local storage) and a language cookie (NEXT_LOCALE) that remembers the language you chose. Both are needed for the shop to work.",
     "optOutTitle": "If you would rather not be measured",
     "optOutBody": "Turn on “Global Privacy Control” or “Do Not Track” in your browser. We honour both: your browser sends nothing, and our server discards the request as well. No account, and no request to us, is needed.",
     "rightsTitle": "Your rights",
@@ -193,5 +198,21 @@
     "message": "The page could not be loaded. Please try again in a moment.",
     "retry": "Try again",
     "home": "Home page"
+  },
+  "allergens": {
+    "gluten": "Gluten",
+    "crustaceans": "Crustaceans",
+    "eggs": "Eggs",
+    "fish": "Fish",
+    "peanuts": "Peanuts",
+    "soybeans": "Soybeans",
+    "milk": "Milk",
+    "nuts": "Nuts",
+    "celery": "Celery",
+    "mustard": "Mustard",
+    "sesame": "Sesame seeds",
+    "sulphites": "Sulphur dioxide and sulphites",
+    "lupin": "Lupin",
+    "molluscs": "Molluscs"
   }
 }

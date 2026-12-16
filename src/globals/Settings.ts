@@ -1,5 +1,6 @@
 import type { GlobalConfig } from 'payload'
 
+import { hasAtMostTwoDecimals } from '@/lib/pricing'
 import { revalidateStorefrontTags } from '@/lib/revalidate-storefront'
 
 export const Settings: GlobalConfig = {
@@ -7,7 +8,8 @@ export const Settings: GlobalConfig = {
   label: 'Site Settings',
   admin: {
     group: 'Settings',
-    description: 'Site-wide contact details used in the footer, contact page, and anywhere the shop shows its own email or phone.',
+    description:
+      'Site-wide contact and business details. Business fields left empty are simply not shown; fill them in before relying on them.',
   },
   hooks: {
     afterChange: [() => revalidateStorefrontTags('pages')],
@@ -18,7 +20,7 @@ export const Settings: GlobalConfig = {
       type: 'text',
       defaultValue: 'contact@balkanhouse.dk',
       admin: {
-        description: 'Public support email address (shared across all languages).',
+        description: 'Public support email address (shared across all languages). Also the reply-to address of order emails.',
       },
     },
     {
@@ -28,6 +30,71 @@ export const Settings: GlobalConfig = {
       admin: {
         description: 'Public support phone number (shared across all languages).',
       },
+    },
+    {
+      type: 'collapsible',
+      label: 'Business details',
+      admin: {
+        description:
+          'Shown in the footer, on the contact page and in order emails only when filled in (audit item 26). Leave empty until you have the real values.',
+      },
+      fields: [
+        { name: 'legalName', type: 'text', label: 'Legal name' },
+        { name: 'addressLine', type: 'text', label: 'Street address' },
+        {
+          type: 'row',
+          fields: [
+            { name: 'postalCode', type: 'text', label: 'Postal code' },
+            { name: 'city', type: 'text', label: 'City' },
+          ],
+        },
+        {
+          name: 'cvr',
+          type: 'text',
+          label: 'CVR number',
+          validate: (value: unknown) =>
+            value == null || value === '' || /^\d{8}$/.test(String(value).replace(/\s/g, ''))
+              ? true
+              : 'A CVR number has 8 digits.',
+        },
+      ],
+    },
+    {
+      type: 'collapsible',
+      label: 'Delivery and pickup',
+      admin: {
+        description:
+          'Shown at checkout and in order emails only when filled in (audit item 28).',
+      },
+      fields: [
+        {
+          name: 'deliveryPriceDkk',
+          type: 'number',
+          label: 'Home delivery price (DKK)',
+          min: 0,
+          validate: (value: unknown) =>
+            value == null || (typeof value === 'number' && hasAtMostTwoDecimals(value))
+              ? true
+              : 'Use at most 2 decimals.',
+          admin: {
+            step: 0.01,
+            description:
+              'Flat price added to home-delivery orders and shown at checkout. Leave empty to keep delivery at 0 kr (cost communicated at confirmation). Pickup is always free.',
+          },
+        },
+        {
+          name: 'pickupAddress',
+          type: 'textarea',
+          label: 'Pickup address',
+          admin: { description: 'Where customers collect pickup orders.' },
+        },
+        {
+          name: 'pickupHours',
+          type: 'textarea',
+          label: 'Pickup opening hours',
+          admin: { description: 'For example: Mon–Fri 10–18, Sat 10–14.' },
+        },
+      ],
     },
   ],
 }

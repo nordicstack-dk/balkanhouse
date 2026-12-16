@@ -1,5 +1,6 @@
 import { timingSafeEqual } from 'node:crypto'
 
+import { purgeAnalytics } from '@/lib/analytics/purge'
 import { expirePaymentLinks } from '@/lib/orders/expire-payment-links'
 
 // Give the cron room to drain a backlog without the platform killing it
@@ -36,12 +37,25 @@ async function handle(request: Request) {
     return Response.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
+  // Analytics retention runs on the same schedule (audit item 29), so expired
+  // salts and events are removed even on days with no storefront traffic
+  // (the traffic-driven purge needs a visit). Independent of the link expiry:
+  // a failure here is logged and reported, never fatal for the run.
+  let purge: Awaited<ReturnType<typeof purgeAnalytics>> | { error: string }
+  try {
+    purge = await purgeAnalytics()
+  } catch (err) {
+    console.error('[cron] analytics purge failed', err)
+    purge = { error: 'analytics purge failed' }
+  }
+
   try {
     const result = await expirePaymentLinks()
     return Response.json({
       expired: result.expired,
       orderNumbers: result.orderNumbers,
       ...(result.skipped.length > 0 ? { skipped: result.skipped } : {}),
+      analyticsPurge: purge,
     })
   } catch (err) {
     console.error('[expire-payment-links] cron failed', err)

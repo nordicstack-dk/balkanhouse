@@ -25,6 +25,8 @@ export type EmailMessages = {
     orderTotal: string
     adjustedBadge: string
     adjustmentsNotice: string
+    pickupAddress: string
+    pickupHours: string
   }
   received: {
     subject: (orderNumber: string) => string
@@ -81,6 +83,8 @@ const ro: EmailMessages = {
     orderTotal: 'Total comandă',
     adjustedBadge: 'Ajustat de magazin',
     adjustmentsNotice: 'Cantitate/preț actualizat de magazin pentru unele produse din comandă.',
+    pickupAddress: 'Adresa de ridicare',
+    pickupHours: 'Program de ridicare',
   },
   received: {
     subject: (n) => `Comanda ${n} a fost primită — Balkan House`,
@@ -137,6 +141,8 @@ const da: EmailMessages = {
     orderTotal: 'Ordre i alt',
     adjustedBadge: 'Justeret af butikken',
     adjustmentsNotice: 'Antal/pris opdateret af butikken for nogle varer i ordren.',
+    pickupAddress: 'Afhentningsadresse',
+    pickupHours: 'Åbningstider for afhentning',
   },
   received: {
     subject: (n) => `Ordre ${n} er modtaget — Balkan House`,
@@ -193,6 +199,8 @@ const en: EmailMessages = {
     orderTotal: 'Order total',
     adjustedBadge: 'Adjusted by store',
     adjustmentsNotice: 'Quantity/price updated by the store for some items in the order.',
+    pickupAddress: 'Pickup address',
+    pickupHours: 'Pickup hours',
   },
   received: {
     subject: (n) => `Order ${n} received — Balkan House`,
