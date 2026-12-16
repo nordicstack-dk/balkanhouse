@@ -7,9 +7,10 @@ This report covers the fixes for the verified shortlist (`docs/audit-2026-12-sho
 ## How this was verified
 
 - **Typecheck and lint.** `tsc --noEmit` and `eslint src tests scripts` pass after every batch.
-- **Tests.** 169 spec cases in `tests/int/*.int.spec.ts` (new and existing) pass. All of them use mocked Payload instances. Vitest cannot start in this worktree, so the spec files were run with a small Vitest-compatible shim under `tsx` and `node:assert`. The files are ordinary Vitest specs. `api.int.spec.ts` needs a real test database and was not run.
+- **Second round (batch 10).** Done at the owner's request: everything still open that needed no owner input. See batches 10a to 10d below.
+- **Tests.** 190 spec cases in `tests/int/*.int.spec.ts` (new and existing) pass, 169 of them after batch 9. All of them use mocked Payload instances. Vitest cannot start in this worktree, so the spec files were run with a small Vitest-compatible shim under `tsx` and `node:assert`. The files are ordinary Vitest specs. The database-backed `tests/db/api.db.spec.ts` needs a real test database and was not run.
 - **Builds and live checks.**
-  - `next build` passed with push disabled, both after batch 8b and over the finished branch.
+  - `next build` passed with push disabled, after batch 8b, after batch 9 and after batch 10.
   - Read-only checks used `curl` against `next dev` and `next start`, with `PAYLOAD_DISABLE_DB_PUSH=true`.
   - No browser was used on the storefront: a page visit fires the analytics beacon into the production database.
   - One browser tab did open briefly when the dev server started, and it was closed at once. The server log shows only `GET /ro` and no `POST /api/analytics/collect`.
@@ -158,55 +159,113 @@ Items 30, 29 (code), 26 and 28 (fields).
 - **Settings fields (items 26, 28).** New empty fields: legal name, address, CVR, home-delivery price, pickup address and pickup hours. The footer, contact page, checkout and order emails show each one only when it is filled in.
 - **Delivery price (decision I made).** When a delivery price is filled in, `createOrder` also **adds it to delivery orders**, and checkout shows a subtotal/delivery/total breakdown. Showing a price that is not charged would have been worse. Leave the field empty to keep today's behaviour (0 kr, cost communicated at confirmation).
 
+### Batch 10a: unknown categories and the Romanian title (`435b457`)
+
+Item 32 follow-up and the rest of item 23.
+
+- **Unknown categories.** Same approach as item 32. The `/shop` page and its `loading.tsx` moved into `shop/(all)/`, and the category `loading.tsx` is gone, so no Suspense boundary sits above the category page. Checked with `next build` + `next start`: unknown categories answer 404 with `noindex` in ro and da; real categories, `/shop` and the offers page answer 200.
+- **Romanian title on Products.**
+  - `beforeValidate`: a Romanian save of a product that has no stored Romanian title fills it from English, then Danish. An explicitly blanked Romanian title is refused with a clear message on the field.
+  - `afterChange`: a save under the en or da admin language copies that title into Romanian when Romanian is missing.
+  - The import is skipped, because it already writes and repairs the Romanian title itself.
+- **Verified:** 6 cases.
+
+### Batch 10b: expiry cron test, test split and CI (`7d226f2`)
+
+Rest of item 41.
+
+- **Dependency injection.** `expirePaymentLinks` takes injected Payload, gateway and clock, and so does `cancelOrderPaymentSession` for the gateway. The new spec covers four cases:
+  - links older than the expiry are cancelled after the session is withdrawn;
+  - a charge that is paid at the gateway is recorded as paid;
+  - a failing charge check skips the order until the next run;
+  - a payment landing mid-cancel is never undone.
+- **Unit and database tests split.**
+  - `pnpm test:int` covers the unit specs in `tests/int`, with mocked Payload. It needs no database: `applyUnitTestEnv` forces `DATABASE_URL` to an unreachable placeholder and push off, whatever `.env` says. Anything that boots real Payload therefore fails to connect.
+  - `pnpm test:db` covers `tests/db`; the anonymous-403 spec moved there. It and `pnpm test:e2e` still refuse without a separate `TEST_DATABASE_URL`, and now also refuse `none`.
+- **CI.** `.github/workflows/ci.yml` runs on Node 22 with pnpm 9.15.9 and push off: typecheck, lint, then `pnpm test:int`. It is triggered on pushes to `main` and on pull requests.
+  - A clean typecheck and `eslint .` were checked here without `next-env.d.ts` or `.next`.
+  - The workflow itself has not run yet. Real Vitest also cannot start on this machine, even through a short-path junction (`ERR_PACKAGE_IMPORT_NOT_DEFINED` on Node 24). The specs were run through the `tsx` shim, so the first CI run is their first real Vitest run.
+
+### Batch 10c: VAT, link expiry and free delivery (`06d4451`)
+
+Item 28, parts that need no owner content.
+
+- **"inkl. moms".** "TVA inclus" (ro), "inkl. moms" (da) and "incl. VAT" (en) now appear next to the price on the product page, the cart subtotal, the checkout total, the confirmation-page total and the email totals.
+- **VAT line.** The VAT contained in the total is 25 % of the net amount, i.e. one fifth of the total, rounded half up in integer øre (99.95 kr → 19.99 kr). It is shown on the confirmation page and the paid email.
+- **Receipt details.** The paid email also shows the payment date and the seller (legal name, address, CVR) when filled in. The confirmation page shows legal name and CVR when filled in.
+- **Link expiry.** The payment-link email says when the link expires. The date is computed from the same `PAYMENT_LINK_EXPIRY_HOURS` the cron uses (`src/lib/orders/payment-link-expiry.ts`), in Copenhagen time and in the customer's language.
+- **Free delivery.** A new optional Settings field, "Free home delivery from (DKK)", is empty by default. One shared rule (`deliveryCostDkk`) is used by both checkout and `createOrder`. The threshold only has an effect together with a delivery price.
+- **Verified:** VAT rounding, the paid-email receipt lines, the expiry date (48 h after 11:00 UTC is "18 December 2026 at 12:00"), and the threshold rule in both the pure function and `createOrder`.
+
+### Batch 10d: customer data retention job (`46c1e6e`)
+
+Rest of item 29.
+
+- **Setting.** A new optional field, "Keep customer personal data for (months)", in a Privacy section of Site Settings. It is empty by default. While it is empty, the job returns at once and does no further reads or writes.
+- **Behaviour when set.** The existing cron route runs `anonymiseInactiveCustomers` (`src/lib/privacy/anonymise-customers.ts`). For each person (by order email) whose last order is older than the period:
+  - it blanks names, email (replaced by a unique `@anonymised.invalid` placeholder, since the field is required), phone, address and pickup notes on their orders and customer record;
+  - it blanks the recipient on their order emails.
+- **Safeguards.**
+  - Orders are never deleted. Amounts, lines, status, dates, the order number and the internal notes stay.
+  - People with an open order (awaiting confirmation or payment, or paid but not shipped) are skipped and counted.
+  - Rows get `anonymisedAt`, so a second run changes nothing.
+  - Counts are logged and returned in the cron response.
+  - Customer records older than the period with no remaining orders are blanked too.
+  - Old orders are scanned in id pages, and only anonymised people count toward the batch of 200. People who are skipped for good therefore cannot hold back the rest.
+- **Verified:** 6 cases, against an in-memory Payload mock:
+  - the empty field does nothing;
+  - only the right people are blanked, while recent and open ones are kept;
+  - no deletes happen;
+  - a second run makes no writes;
+  - paging reaches people behind skipped ones.
+
+After batch 10 a production build of the whole branch passed again, and all **190** spec cases pass through the shim.
+
 ## Schema changes to apply (`pnpm db:push`, interactive)
 
-| Where | Change |
-|---|---|
-| new collection `payment-events` | table `payment_events`: `event_id` (text, unique and indexed), `event_type`, `order_id` (relation to orders, nullable), `outcome`; plus the matching rels/locked-document entries Payload adds |
-| `orders` | `payment_amount_dkk` (numeric), `payment_alert` (text) |
-| `order_emails` | `resolved_at` (timestamp) |
-| `settings` global | `legal_name`, `address_line`, `postal_code`, `city`, `cvr`, `delivery_price_dkk`, `pickup_address`, `pickup_hours` |
+| Where | Change | Batch |
+|---|---|---|
+| new collection `payment-events` | table `payment_events`: `event_id` (text, unique and indexed), `event_type`, `order_id` (relation to orders, nullable), `outcome`; plus the matching rels/locked-document entries Payload adds | 1 |
+| `orders` | `payment_amount_dkk` (numeric), `payment_alert` (text) | 1 |
+| `orders` | `anonymised_at` (timestamp) | 10d |
+| `customers` | `anonymised_at` (timestamp) | 10d |
+| `order_emails` | `resolved_at` (timestamp) | 5b |
+| `settings` global | `legal_name`, `address_line`, `postal_code`, `city`, `cvr`, `delivery_price_dkk`, `pickup_address`, `pickup_hours` | 9 |
+| `settings` global | `free_delivery_above_dkk` | 10c |
+| `settings` global | `customer_data_retention_months` | 10d |
 
 All of these are additive: no column is dropped or renamed, so drizzle should not ask about data loss. Run `pnpm db:check` afterwards; it should print OK.
 
 Config-only changes need no schema change:
 
 - `order-emails` is no longer hidden in the admin.
-- There are new field validations: `priceDkk` 2 decimals, `cvr` 8 digits.
+- New field validations: `priceDkk` 2 decimals, `cvr` 8 digits, the retention field a whole number of months.
+- The Products hooks now require a Romanian title.
 - If any existing product has a price with 3 decimals, it will need fixing the next time it is saved.
 
-## Waiting on you
+## Owner to-do at the end
 
-1. **Frisbii `settle`.** It is unchanged. A `TODO(owner decision)` sits in `createPaymentLink` (`src/lib/payment/frisbii.ts`). Check in the Frisbii dashboard whether paid orders are `authorized` or `settled`.
-   - If they are only authorised, either send `settle: true` or add a capture step on paid → shipped.
-   - Authorisations expire after about 7 days.
-   - Also check which webhook events are subscribed. You need `invoice_authorized`, `invoice_settled` and `invoice_cancelled`.
-2. **Migrations (item 17).** The recommended path:
-   - Run `payload migrate:create` once against an empty Neon branch to capture today's schema as a baseline.
-   - Mark it as applied on production.
-   - From then on, create a migration per schema change and set `prodMigrations` in the Postgres adapter, or run `payload migrate` deliberately before a deploy.
-   - Give preview deployments their own Neon branch, so previews never run against production.
-   - Until then, `db:check` blocks deploys whose schema was not pushed.
-3. **Abuse controls (item 13).** In-code parts are done. Still yours:
-   - Vercel Firewall rate-limit rules on POST to the checkout page's action route, on `/api/analytics/collect` and on `/*/checkout/confirmation`.
-   - Cloudflare Turnstile on checkout, which needs a site key.
-   - Optionally, a per-recipient throttle for order emails. I did not add one, because it would also hold back a legitimate second order.
-4. **CSP (item 15).** Watch the browser console on production for report-only violations, then switch the header to an enforcing `Content-Security-Policy`. Also confirm platform HSTS with `curl -sI https://<prod-domain>/ro`.
-5. **Test database (item 18).** Provide a Neon branch or a local Docker database in `test.env.local`. A CI workflow (item 41) can follow once it exists.
-6. **Legal content (items 26–29), still needed:**
-   - Legal name, address, CVR and a real phone number. The `+45 00 00 00 00` placeholder is still the default.
-   - Terms, withdrawal and complaints text, with a Danish review.
-   - Shipping rules beyond a flat delivery price, such as free above a threshold.
-   - "incl. moms" wording, a VAT line and receipt details in the paid email, and the link-expiry wording.
-   - GDPR Art. 13 text for orders and customers, retention periods for orders and customers, and the anonymisation job.
-   - No legal text or company data was written by me.
-7. **Icon (item 38).** The current icon is a placeholder; replace it with your artwork.
-8. **After deploying:** `curl -sI https://<prod-domain>/ro/produs/DOES-NOT-EXIST` should answer 404 (item 32).
-9. **Still in the database from the earlier verification:** one stray `order_placed` analytics row. Delete it, or let the 90-day retention remove it.
+Everything left on the shortlist needs your input or your accounts. Nothing below has been started.
+
+1. **Apply the schema, then deploy.** Run `pnpm db:push` interactively against production with the changes listed above, then `pnpm db:check`. Until then, the Vercel build fails at `db:check`.
+2. **Frisbii.** Check whether paid orders are `authorized` or `settled` in the dashboard. If they are only authorised, send `settle: true` or add a capture on paid → shipped; the code has a `TODO(owner decision)` in `createPaymentLink`. Make sure the webhook subscribes to `invoice_authorized`, `invoice_settled` and `invoice_cancelled`.
+3. **Migrations (item 17).**
+   - Baseline with `payload migrate:create` on an empty Neon branch, and mark it as applied on production.
+   - From then on, one migration per change, run through `prodMigrations` or `payload migrate` before deploys.
+   - Give preview deployments their own Neon branch.
+4. **Abuse controls (item 13).** Vercel Firewall rate limits on the checkout action route, `/api/analytics/collect` and `/*/checkout/confirmation`; Cloudflare Turnstile on checkout (site key); optionally a per-recipient order-email throttle.
+5. **CSP and HSTS (item 15).** Once the console shows no report-only violations on production, switch the CSP header to enforcing. Confirm platform HSTS with `curl -sI https://<prod-domain>/ro`.
+6. **Test database (items 18, 41).** Provide a Neon branch or a local Docker database as `TEST_DATABASE_URL` in `test.env.local` (and as a CI secret). Then `pnpm test:db` and `pnpm test:e2e` can run, and can be added to the workflow. Watch the first CI run of `pnpm test:int` after pushing.
+7. **Company and contact data (item 26).** Fill in legal name, address and CVR in Site Settings, and a real phone number; `+45 00 00 00 00` is still the default and the message fallback.
+8. **Terms, withdrawal and complaints (item 27).** Write the text, with a Danish review; it then needs a page and links.
+9. **Shipping and pickup (item 28).** Fill in the delivery price, optional free-delivery threshold, pickup address and hours. Review the new VAT, receipt and expiry wording.
+10. **Privacy (item 29).** Write the Art. 13 text for orders and customers, and the controller details. Choose the retention period and fill in "Keep customer personal data for (months)"; until then nothing is anonymised. Orders are kept regardless, as the 5-year bookkeeping rule requires.
+11. **Icon (item 38).** Replace the placeholder `icon.svg` and `favicon.ico` with your artwork.
+12. **Deferred items.** Pant (item 39) and admin roles (item 40).
+13. **After deploying.** Check `curl -sI https://<prod-domain>/ro/produs/DOES-NOT-EXIST` and an unknown `/ro/shop/<slug>`: both should answer 404.
+14. **Database leftover.** The stray `order_placed` analytics row from the earlier verification is still there. Delete it, or let the 90-day retention remove it.
 
 ## Not done, or follow-ups noticed
 
-- **Out of scope as agreed:** item 39 (pant) and item 40 (admin roles).
-- **Unknown category URLs** still answer 200 with a client-side 404: the shop layout has its own `loading.tsx`. Only product URLs were in item 32.
-- **Test gaps (item 41):** `expirePaymentLinks` has no test yet, because it needs dependency injection.
-- **Optional check not added:** a Products `beforeValidate` check that a Romanian title exists (item 23). The import repairs missing titles instead.
+- **Not checked in a browser:** the 375 px header and category layout (item 36) was checked by markup only, because a browser visit fires the analytics beacon into production.
+- **Checkout "price updated" notice and the new VAT and free-delivery display** were not exercised in a browser, for the same reason; the server-side totals behind them are tested.
