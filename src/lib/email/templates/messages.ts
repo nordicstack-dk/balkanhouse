@@ -27,6 +27,10 @@ export type EmailMessages = {
     adjustmentsNotice: string
     pickupAddress: string
     pickupHours: string
+    inclVat: string
+    vatLine: string
+    seller: string
+    paidOn: string
   }
   received: {
     subject: (orderNumber: string) => string
@@ -40,6 +44,7 @@ export type EmailMessages = {
     body: string
     button: string
     fallback: string
+    expires: (date: string) => string
   }
   paymentConfirmed: {
     subject: (orderNumber: string) => string
@@ -85,6 +90,10 @@ const ro: EmailMessages = {
     adjustmentsNotice: 'Cantitate/preț actualizat de magazin pentru unele produse din comandă.',
     pickupAddress: 'Adresa de ridicare',
     pickupHours: 'Program de ridicare',
+    inclVat: 'TVA inclus',
+    vatLine: 'din care TVA (25 %)',
+    seller: 'Vânzător',
+    paidOn: 'Plătit la',
   },
   received: {
     subject: (n) => `Comanda ${n} a fost primită — Balkan House`,
@@ -98,6 +107,7 @@ const ro: EmailMessages = {
     body: 'Comanda ta a fost confirmată. Poți plăti acum folosind linkul de mai jos.',
     button: 'Plătește acum',
     fallback: 'Dacă butonul nu funcționează, copiază acest link în browser:',
+    expires: (d) => `Linkul de plată este valabil până la ${d}.`,
   },
   paymentConfirmed: {
     subject: (n) => `Plata confirmată — comanda ${n}`,
@@ -143,6 +153,10 @@ const da: EmailMessages = {
     adjustmentsNotice: 'Antal/pris opdateret af butikken for nogle varer i ordren.',
     pickupAddress: 'Afhentningsadresse',
     pickupHours: 'Åbningstider for afhentning',
+    inclVat: 'inkl. moms',
+    vatLine: 'heraf moms (25 %)',
+    seller: 'Sælger',
+    paidOn: 'Betalt den',
   },
   received: {
     subject: (n) => `Ordre ${n} er modtaget — Balkan House`,
@@ -156,6 +170,7 @@ const da: EmailMessages = {
     body: 'Din ordre er bekræftet. Du kan betale nu via linket nedenfor.',
     button: 'Betal nu',
     fallback: 'Hvis knappen ikke virker, kopiér dette link ind i din browser:',
+    expires: (d) => `Betalingslinket er gyldigt til ${d}.`,
   },
   paymentConfirmed: {
     subject: (n) => `Betaling bekræftet — ordre ${n}`,
@@ -201,6 +216,10 @@ const en: EmailMessages = {
     adjustmentsNotice: 'Quantity/price updated by the store for some items in the order.',
     pickupAddress: 'Pickup address',
     pickupHours: 'Pickup hours',
+    inclVat: 'incl. VAT',
+    vatLine: 'of which VAT (25 %)',
+    seller: 'Seller',
+    paidOn: 'Paid on',
   },
   received: {
     subject: (n) => `Order ${n} received — Balkan House`,
@@ -214,6 +233,7 @@ const en: EmailMessages = {
     body: 'Your order has been confirmed. You can pay now using the link below.',
     button: 'Pay now',
     fallback: "If the button doesn't work, copy this link into your browser:",
+    expires: (d) => `The payment link is valid until ${d}.`,
   },
   paymentConfirmed: {
     subject: (n) => `Payment confirmed — order ${n}`,

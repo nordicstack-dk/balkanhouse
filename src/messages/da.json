@@ -132,7 +132,8 @@
     "pickupAddress": "Afhentningsadresse",
     "pickupHours": "Åbningstider",
     "shippingCost": "Levering",
-    "total": "I alt"
+    "total": "I alt",
+    "freeDeliveryFrom": "Gratis fra {amount}"
   },
   "about": {
     "title": "Om os",
@@ -214,5 +215,10 @@
     "sulphites": "Svovldioxid og sulfitter",
     "lupin": "Lupin",
     "molluscs": "Bløddyr"
+  },
+  "price": {
+    "inclVat": "inkl. moms",
+    "vatIncluded": "Heraf moms (25 %)",
+    "seller": "Sælger"
   }
 }

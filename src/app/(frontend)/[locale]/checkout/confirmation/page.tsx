@@ -2,7 +2,9 @@ import { OrderPlacedTracker } from '@/components/analytics/OrderPlacedTracker'
 import { ORDER_STATUS } from '@/lib/contracts'
 import { maskEmail } from '@/lib/log'
 import { verifyPaymentOnReturn } from '@/lib/orders/verify-payment-return'
-import { formatPriceDkk } from '@/lib/pricing'
+import { formatPriceDkk, includedVatDkk } from '@/lib/pricing'
+import { businessInfoFromSettings } from '@/lib/business-info'
+import { getSiteSettings } from '@/lib/storefront'
 import type { Order } from '@/payload-types'
 import { getPayloadClient } from '@/lib/payload'
 import { getTranslations, setRequestLocale } from 'next-intl/server'
@@ -25,7 +27,16 @@ export default async function CheckoutConfirmationPage({ params, searchParams }:
   const { order: orderNumber } = await searchParams
   setRequestLocale(locale as Locale)
 
-  const t = await getTranslations('checkout')
+  const [t, tPrice, settings] = await Promise.all([
+    getTranslations('checkout'),
+    getTranslations('price'),
+    getSiteSettings().catch(() => null),
+  ])
+  // Legal name and CVR, only when filled in under Site Settings (item 28).
+  const business = businessInfoFromSettings(settings)
+  const seller = [business.legalName, business.cvr ? `CVR ${business.cvr}` : '']
+    .filter(Boolean)
+    .join(', ')
 
   // 'unknown' = the lookup did not finish in time or failed; the order may well
   // exist, so the customer sees the neutral received view (without analytics).
@@ -129,8 +140,22 @@ export default async function CheckoutConfirmationPage({ params, searchParams }:
         <dl className="bh-nums mt-3 space-y-1 text-sm text-text">
           <div>
             <dt className="inline text-text-muted">{t('confirmationTotal')}: </dt>
-            <dd className="inline font-semibold">{formatPriceDkk(foundOrder.totalDkk)}</dd>
+            <dd className="inline font-semibold">
+              {formatPriceDkk(foundOrder.totalDkk)}{' '}
+              <span className="font-normal text-text-muted">{tPrice('inclVat')}</span>
+            </dd>
           </div>
+          {/* VAT contained in the total, 25 %, integer øre (item 28). */}
+          <div>
+            <dt className="inline text-text-muted">{tPrice('vatIncluded')}: </dt>
+            <dd className="inline">{formatPriceDkk(includedVatDkk(foundOrder.totalDkk))}</dd>
+          </div>
+          {seller && (
+            <div>
+              <dt className="inline text-text-muted">{tPrice('seller')}: </dt>
+              <dd className="inline">{seller}</dd>
+            </div>
+          )}
           <div>
             <dt className="inline text-text-muted">{t('confirmationEmail')}: </dt>
             <dd className="inline">{maskEmail(foundOrder.customerEmail)}</dd>

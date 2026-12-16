@@ -1027,6 +1027,10 @@ export interface Setting {
    */
   deliveryPriceDkk?: number | null;
   /**
+   * Optional. When the products subtotal reaches this amount, home delivery is free. Only used together with a delivery price above; leave empty for no free-delivery threshold.
+   */
+  freeDeliveryAboveDkk?: number | null;
+  /**
    * Where customers collect pickup orders.
    */
   pickupAddress?: string | null;
@@ -1159,6 +1163,7 @@ export interface SettingsSelect<T extends boolean = true> {
   city?: T;
   cvr?: T;
   deliveryPriceDkk?: T;
+  freeDeliveryAboveDkk?: T;
   pickupAddress?: T;
   pickupHours?: T;
   updatedAt?: T;

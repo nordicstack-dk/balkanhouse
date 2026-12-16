@@ -8,7 +8,7 @@ import {
   type ShippingMethod,
 } from '@/lib/contracts'
 import { customerFillInUpdate, validateCheckoutInput } from '@/lib/orders/checkout-input'
-import { businessInfoFromSettings } from '@/lib/business-info'
+import { businessInfoFromSettings, deliveryCostDkk, type BusinessInfo } from '@/lib/business-info'
 import type { CartItem } from '@/lib/cart'
 import { sendOrderReceived } from '@/lib/email/send-order-email'
 import { createLogger, maskEmail } from '@/lib/log'
@@ -201,18 +201,19 @@ async function upsertCustomer(
 }
 
 /**
- * Flat home-delivery price from Site Settings (audit item 28), or 0 when none
- * is configured (cost then communicated at confirmation, as before). Pickup is
- * always free. A Settings read failure must not block checkout, so it falls
- * back to 0 and logs.
+ * Delivery settings from Site Settings (audit item 28): flat price and the
+ * optional free-delivery threshold, used through deliveryCostDkk. With no
+ * price configured delivery stays 0 (cost communicated at confirmation, as
+ * before). A Settings read failure must not block checkout, so it falls back
+ * to no price and logs.
  */
-async function deliveryPriceDkk(payload: Payload): Promise<number> {
+async function deliverySettings(payload: Payload): Promise<BusinessInfo> {
   try {
     const settings = await payload.findGlobal({ slug: 'settings', depth: 0 })
-    return businessInfoFromSettings(settings).deliveryPriceDkk ?? 0
+    return businessInfoFromSettings(settings)
   } catch (err) {
     log.warn('could not read the delivery price; using 0', { err })
-    return 0
+    return {}
   }
 }
 
@@ -256,8 +257,13 @@ export async function createOrder(
       return { ok: false, error: 'unavailable_products' }
     }
 
-    const shippingCostDkk =
-      shippingMethod === SHIPPING_METHOD.DELIVERY ? await deliveryPriceDkk(payload) : 0
+    // Same rule as the checkout summary: flat price, free from the threshold (item 28).
+    const productsSubtotalDkk = computeOrderTotals({ lineItems }).subtotalDkk
+    const shippingCostDkk = deliveryCostDkk(
+      await deliverySettings(payload),
+      productsSubtotalDkk,
+      shippingMethod === SHIPPING_METHOD.DELIVERY,
+    )
     const { subtotalDkk, totalDkk } = computeOrderTotals({ lineItems, shippingCostDkk })
 
     // Best-effort customer link (audit F29): never fails checkout — the order

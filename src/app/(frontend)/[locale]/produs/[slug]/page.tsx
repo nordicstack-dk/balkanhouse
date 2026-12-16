@@ -67,11 +67,12 @@ export default async function ProductPage({ params }: Props) {
   setRequestLocale(locale)
 
   const sku = decodeProductSlug(slug)
-  const [product, promotions, t, tUnit] = await Promise.all([
+  const [product, promotions, t, tUnit, tPrice] = await Promise.all([
     getProductBySku(sku, locale),
     getActivePromotions(),
     getTranslations('product'),
     getTranslations('unit'),
+    getTranslations('price'),
   ])
   if (!product) notFound()
 
@@ -161,6 +162,8 @@ export default async function ProductPage({ params }: Props) {
               priceDkk={finalPrice}
               className="bh-nums block text-sm text-text-muted"
             />
+            {/* Consumer prices must state that VAT is included (item 28). */}
+            <span className="block text-sm text-text-muted">{tPrice('inclVat')}</span>
           </div>
 
           <AddToCartButton product={toCartProduct(product)} promoPercent={promoPercent} />

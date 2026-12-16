@@ -132,7 +132,8 @@
     "pickupAddress": "Adresa de ridicare",
     "pickupHours": "Program",
     "shippingCost": "Livrare",
-    "total": "Total"
+    "total": "Total",
+    "freeDeliveryFrom": "Gratuit de la {amount}"
   },
   "about": {
     "title": "Despre noi",
@@ -214,5 +215,10 @@
     "sulphites": "Dioxid de sulf și sulfiți",
     "lupin": "Lupin",
     "molluscs": "Moluște"
+  },
+  "price": {
+    "inclVat": "TVA inclus",
+    "vatIncluded": "Din care TVA (25 %)",
+    "seller": "Vânzător"
   }
 }

@@ -1,6 +1,7 @@
 import { SHIPPING_METHOD, UNIT, type Unit } from '@/lib/contracts'
 import { computeOrderTotals } from '@/lib/orders/order-totals'
-import { formatPriceDkk } from '@/lib/pricing'
+import { formatPriceDkk, formatShopDateTime, includedVatDkk } from '@/lib/pricing'
+import { paymentLinkExpiresAt } from '@/lib/orders/payment-link-expiry'
 import { legalLine, type BusinessInfo } from '@/lib/business-info'
 import type { Order } from '@/payload-types'
 
@@ -236,7 +237,7 @@ function lineItemsTable(order: Order, m: EmailMessages): string {
       </tr>
       ${rows}
       <tr>
-        <td colspan="3" style="padding:12px 0 0;font-weight:600;">${escapeHtml(m.common.orderTotal)}</td>
+        <td colspan="3" style="padding:12px 0 0;font-weight:600;">${escapeHtml(m.common.orderTotal)} <span style="font-weight:400;color:#5c4a42;">(${escapeHtml(m.common.inclVat)})</span></td>
         <td style="padding:12px 0 0;text-align:right;font-weight:700;color:#6b1d2a;">${escapeHtml(formatPriceDkk(orderTotalDkk(order)))}</td>
       </tr>
     </table>
@@ -247,6 +248,27 @@ function orderReference(order: Order): string {
   return `
     <p style="margin:16px 0;padding:12px 16px;background-color:#f7f0e6;border-radius:8px;font-family:monospace;font-size:14px;">
       ${escapeHtml(order.orderNumber)}
+    </p>
+  `.trim()
+}
+
+/**
+ * Receipt details on the paid email (audit item 28): the VAT contained in the
+ * total (25 %, integer øre), the payment date, and the seller's legal name,
+ * address and CVR when they are filled in under Site Settings.
+ */
+function receiptBlock(order: Order, m: EmailMessages, business?: BusinessInfo): string {
+  const lines = [
+    `${escapeHtml(m.common.vatLine)}: ${escapeHtml(formatPriceDkk(includedVatDkk(orderTotalDkk(order))))}`,
+    order.paidAt ? `${escapeHtml(m.common.paidOn)}: ${escapeHtml(formatShopDateTime(order.paidAt, m.lang))}` : '',
+  ]
+  const seller = [business?.legalName, business?.address, business?.cvr ? `CVR ${business.cvr}` : '']
+    .filter(Boolean)
+    .join(', ')
+  if (seller) lines.push(`${escapeHtml(m.common.seller)}: ${escapeHtml(seller)}`)
+  return `
+    <p style="margin:16px 0 0;color:#5c4a42;line-height:1.6;font-size:13px;">
+      ${lines.filter(Boolean).join('<br>')}
     </p>
   `.trim()
 }
@@ -294,6 +316,9 @@ export function paymentLinkEmail(
       ${escapeHtml(m.paymentLink.fallback)}<br>
       <a href="${escapeHtml(paymentLinkUrl)}" style="color:#6b1d2a;word-break:break-all;">${escapeHtml(paymentLinkUrl)}</a>
     </p>
+    <p style="margin:16px 0 0;color:#5c4a42;line-height:1.6;font-size:13px;">
+      ${escapeHtml(m.paymentLink.expires(formatShopDateTime(paymentLinkExpiresAt(order.paymentLinkSentAt ?? new Date()), m.lang)))}
+    </p>
   `
 
   return { subject, html: layoutFor(order, m, content, business) }
@@ -312,6 +337,7 @@ export function paymentConfirmedEmail(order: Order, business?: BusinessInfo): { 
     ${orderReference(order)}
     ${lineItemsTable(order, m)}
     ${shippingBlock(order, m, business)}
+    ${receiptBlock(order, m, business)}
     <p style="margin:16px 0 0;color:#5c4a42;line-height:1.6;font-size:14px;">
       ${escapeHtml(isDelivery(order) ? m.paymentConfirmed.readyDelivery : m.paymentConfirmed.readyPickup)}
     </p>

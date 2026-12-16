@@ -21,6 +21,7 @@ export default async function CheckoutPage({ params }: Props) {
       <h1 className="mb-8 text-4xl font-bold text-text md:text-5xl">{t('title')}</h1>
       <CheckoutForm
         deliveryPriceDkk={business.deliveryPriceDkk ?? null}
+        freeDeliveryAboveDkk={business.freeDeliveryAboveDkk ?? null}
         pickupAddress={business.pickupAddress ?? null}
         pickupHours={business.pickupHours ?? null}
       />

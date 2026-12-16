@@ -19,6 +19,7 @@ const panelClassName = 'rounded-core bg-paper shadow-soft ring-1 ring-line/60'
 
 export function CartView() {
   const t = useTranslations('cart')
+  const tPrice = useTranslations('price')
   const { items, updateQuantity, removeItem, hydrated } = useCart()
 
   if (!hydrated) {
@@ -165,7 +166,10 @@ export function CartView() {
 
       <div className={`flex flex-col items-end gap-4 p-6 ${panelClassName}`}>
         <div className="flex w-full max-w-xs items-baseline justify-between text-lg">
-          <span>{t('subtotal')}</span>
+          <span>
+            {t('subtotal')}{' '}
+            <span className="text-sm text-text-muted">{tPrice('inclVat')}</span>
+          </span>
           <span className="bh-nums text-xl font-bold tracking-tight text-burgundy">
             {formatPriceDkk(subtotal)}
           </span>

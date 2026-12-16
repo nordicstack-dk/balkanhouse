@@ -10,6 +10,7 @@ import { Link, useRouter } from '@/i18n/navigation'
 import { SHIPPING_METHOD, type ShippingMethod } from '@/lib/contracts'
 import { applyPromo, formatPriceDkk, fromOre, toOre } from '@/lib/pricing'
 import { cartSubtotal } from '@/lib/cart'
+import { deliveryCostDkk } from '@/lib/business-info'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { Spinner } from '@/components/ui/Spinner'
 import { WovenMark } from '@/components/ui/WovenMark'
@@ -20,16 +21,20 @@ const inputClassName =
 type CheckoutFormProps = {
   /** Flat home-delivery price from Site Settings; null when none is set (item 28). */
   deliveryPriceDkk?: number | null
+  /** Products subtotal from which delivery is free; null when not set. */
+  freeDeliveryAboveDkk?: number | null
   pickupAddress?: string | null
   pickupHours?: string | null
 }
 
 export function CheckoutForm({
   deliveryPriceDkk = null,
+  freeDeliveryAboveDkk = null,
   pickupAddress = null,
   pickupHours = null,
 }: CheckoutFormProps = {}) {
   const t = useTranslations('checkout')
+  const tPrice = useTranslations('price')
   const locale = useLocale()
   const router = useRouter()
   const { items, clearCart, hydrated } = useCart()
@@ -127,8 +132,14 @@ export function CheckoutForm({
 
   const subtotal = cartSubtotal(items)
   // The server adds the same delivery price (createOrder); pickup is free.
-  const shippingDkk =
-    shippingMethod === SHIPPING_METHOD.DELIVERY && deliveryPriceDkk != null ? deliveryPriceDkk : 0
+  const shippingDkk = deliveryCostDkk(
+    {
+      deliveryPriceDkk: deliveryPriceDkk ?? undefined,
+      freeDeliveryAboveDkk: freeDeliveryAboveDkk ?? undefined,
+    },
+    subtotal,
+    shippingMethod === SHIPPING_METHOD.DELIVERY,
+  )
   const expectedTotal = fromOre(toOre(subtotal) + toOre(shippingDkk))
 
   async function handleSubmit(e: React.FormEvent) {
@@ -301,6 +312,11 @@ export function CheckoutForm({
                   {deliveryPriceDkk != null && (
                     <span className="bh-nums block font-medium text-text">
                       {formatPriceDkk(deliveryPriceDkk)}
+                      {freeDeliveryAboveDkk != null && (
+                        <span className="block text-xs font-normal text-text-muted">
+                          {t('freeDeliveryFrom', { amount: formatPriceDkk(freeDeliveryAboveDkk) })}
+                        </span>
+                      )}
                     </span>
                   )}
                 </span>
@@ -493,7 +509,10 @@ export function CheckoutForm({
               <span className="bh-nums">{formatPriceDkk(shippingDkk)}</span>
             </div>
             <div className="mt-2 flex justify-between text-lg font-bold">
-              <span>{t('total')}</span>
+              <span>
+                {t('total')}{' '}
+                <span className="text-sm font-normal text-text-muted">{tPrice('inclVat')}</span>
+              </span>
               <span className="bh-nums tracking-tight text-burgundy">
                 {formatPriceDkk(expectedTotal)}
               </span>
@@ -501,7 +520,10 @@ export function CheckoutForm({
           </>
         ) : (
           <div className="mt-4 flex justify-between border-t border-line pt-4 text-lg font-bold">
-            <span>{t('subtotal')}</span>
+            <span>
+              {t('subtotal')}{' '}
+              <span className="text-sm font-normal text-text-muted">{tPrice('inclVat')}</span>
+            </span>
             <span className="bh-nums tracking-tight text-burgundy">{formatPriceDkk(subtotal)}</span>
           </div>
         )}

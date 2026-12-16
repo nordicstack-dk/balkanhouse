@@ -83,6 +83,21 @@ export const Settings: GlobalConfig = {
           },
         },
         {
+          name: 'freeDeliveryAboveDkk',
+          type: 'number',
+          label: 'Free home delivery from (DKK)',
+          min: 0,
+          validate: (value: unknown) =>
+            value == null || (typeof value === 'number' && hasAtMostTwoDecimals(value))
+              ? true
+              : 'Use at most 2 decimals.',
+          admin: {
+            step: 0.01,
+            description:
+              'Optional. When the products subtotal reaches this amount, home delivery is free. Only used together with a delivery price above; leave empty for no free-delivery threshold.',
+          },
+        },
+        {
           name: 'pickupAddress',
           type: 'textarea',
           label: 'Pickup address',

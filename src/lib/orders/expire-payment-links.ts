@@ -2,6 +2,7 @@ import { ORDER_STATUS } from '@/lib/contracts'
 import { sendOrderCancelled } from '@/lib/email/send-order-email'
 import { createLogger } from '@/lib/log'
 import { applyPaymentWebhook } from '@/lib/orders/apply-payment-webhook'
+import { getPaymentLinkExpiryHours } from '@/lib/orders/payment-link-expiry'
 import { cancelOrderPaymentSession } from '@/lib/orders/cancel-payment-link'
 import { getPaymentGateway, type PaymentGateway } from '@/lib/payment'
 import { isSuccessfulChargeState, orderHandleFromId } from '@/lib/payment/frisbii'
@@ -20,11 +21,7 @@ const TIME_BUDGET_MS = 50_000
 // so we never stampede Frisbii/Resend (audit F21).
 const CONCURRENCY = 5
 
-export function getPaymentLinkExpiryHours(): number {
-  const raw = process.env.PAYMENT_LINK_EXPIRY_HOURS
-  const parsed = raw ? Number.parseInt(raw, 10) : 72
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : 72
-}
+export { getPaymentLinkExpiryHours }
 
 function getPaymentLinkSentAt(order: Order): Date | null {
   if (!order.paymentLinkSentAt) return null

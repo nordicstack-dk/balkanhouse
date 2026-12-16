@@ -21,6 +21,29 @@ export function hasAtMostTwoDecimals(value: number): boolean {
   return Math.abs(scaled - Math.round(scaled)) < 1e-6
 }
 
+/** Danish VAT (moms), included in every shop price. */
+export const VAT_RATE_PERCENT = 25
+
+/**
+ * The VAT contained in a VAT-inclusive amount, in integer øre (item 28):
+ * total × 25 / 125, i.e. one fifth, rounded half up to the øre.
+ */
+export function includedVatDkk(totalDkk: number, ratePercent = VAT_RATE_PERCENT): number {
+  return fromOre(Math.round((toOre(totalDkk) * ratePercent) / (100 + ratePercent)))
+}
+
+const DATE_LOCALES: Record<string, string> = { ro: 'ro-RO', da: 'da-DK', en: 'en-GB' }
+
+/** A date and time in the shop's time zone, in the customer's language. */
+export function formatShopDateTime(value: Date | string, locale: string | null | undefined): string {
+  const date = typeof value === 'string' ? new Date(value) : value
+  return new Intl.DateTimeFormat(DATE_LOCALES[locale ?? ''] ?? 'ro-RO', {
+    timeZone: 'Europe/Copenhagen',
+    dateStyle: 'long',
+    timeStyle: 'short',
+  }).format(date)
+}
+
 export function fromOre(ore: number): number {
   return ore / 100
 }

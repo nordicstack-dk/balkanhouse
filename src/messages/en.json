@@ -132,7 +132,8 @@
     "pickupAddress": "Pickup address",
     "pickupHours": "Opening hours",
     "shippingCost": "Delivery",
-    "total": "Total"
+    "total": "Total",
+    "freeDeliveryFrom": "Free from {amount}"
   },
   "about": {
     "title": "About us",
@@ -214,5 +215,10 @@
     "sulphites": "Sulphur dioxide and sulphites",
     "lupin": "Lupin",
     "molluscs": "Molluscs"
+  },
+  "price": {
+    "inclVat": "incl. VAT",
+    "vatIncluded": "Of which VAT (25 %)",
+    "seller": "Seller"
   }
 }
