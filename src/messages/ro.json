@@ -157,7 +157,8 @@
   "common": {
     "currency": "DKK",
     "loading": "Se încarcă...",
-    "error": "A apărut o eroare."
+    "error": "A apărut o eroare.",
+    "skipToContent": "Sari la conținut"
   },
   "privacy": {
     "title": "Confidențialitate",

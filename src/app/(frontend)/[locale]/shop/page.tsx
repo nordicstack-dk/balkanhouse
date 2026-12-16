@@ -1,8 +1,10 @@
+import type { Metadata } from 'next'
 import { getTranslations, setRequestLocale } from 'next-intl/server'
 
 import { ProductGrid } from '@/components/products/ProductGrid'
 import { Pagination } from '@/components/shop/Pagination'
 import { assertLocale } from '@/i18n/locale-guard'
+import { localeAlternates } from '@/lib/seo'
 import {
   getActivePromotions,
   getProductsPage,
@@ -16,6 +18,12 @@ type Props = {
 // This page reads searchParams (?q=, ?page=) so it renders per request;
 // the tagged storefront cache underneath keeps it fast. Search bar and
 // category nav live in the persistent shop layout.
+
+export async function generateMetadata({ params }: Pick<Props, 'params'>): Promise<Metadata> {
+  const locale = assertLocale((await params).locale)
+  const t = await getTranslations({ locale, namespace: 'shop' })
+  return { title: t('title'), alternates: localeAlternates('/shop', locale) }
+}
 
 export default async function ShopPage({ params, searchParams }: Props) {
   const { locale: rawLocale } = await params

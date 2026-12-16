@@ -157,7 +157,8 @@
   "common": {
     "currency": "DKK",
     "loading": "Loading...",
-    "error": "An error occurred."
+    "error": "An error occurred.",
+    "skipToContent": "Skip to content"
   },
   "privacy": {
     "title": "Privacy",

@@ -157,7 +157,8 @@
   "common": {
     "currency": "DKK",
     "loading": "Indlæser...",
-    "error": "Der opstod en fejl."
+    "error": "Der opstod en fejl.",
+    "skipToContent": "Gå til indhold"
   },
   "privacy": {
     "title": "Privatliv",

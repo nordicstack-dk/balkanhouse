@@ -1,3 +1,4 @@
+import type { Metadata } from 'next'
 import Image from 'next/image'
 import { getTranslations, setRequestLocale } from 'next-intl/server'
 import { notFound } from 'next/navigation'
@@ -21,6 +22,8 @@ import {
 } from '@/lib/storefront'
 import { getPromoPercentForProduct } from '@/lib/promotions'
 import { getProductImageAlt, getProductImageUrl } from '@/lib/product-utils'
+import { localeAlternates, localeUrl } from '@/lib/seo'
+import { STOCK_STATUS } from '@/lib/contracts'
 
 type Props = {
   params: Promise<{ locale: string; slug: string }>
@@ -32,6 +35,31 @@ export function generateStaticParams() {
   return []
 }
 export const revalidate = 60
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { locale: rawLocale, slug } = await params
+  const locale = assertLocale(rawLocale)
+  const product = await getProductBySku(decodeProductSlug(slug), locale)
+  if (!product) return {}
+  const imageUrl = getProductImageUrl(product)
+  const path = `/produs/${encodeURIComponent(product.sku)}`
+  return {
+    title: product.title,
+    alternates: localeAlternates(path, locale),
+    openGraph: {
+      title: product.title,
+      url: localeUrl(path, locale),
+      type: 'website',
+      ...(imageUrl ? { images: [{ url: imageUrl }] } : {}),
+    },
+  }
+}
+
+const SCHEMA_AVAILABILITY: Record<string, string> = {
+  [STOCK_STATUS.IN]: 'https://schema.org/InStock',
+  [STOCK_STATUS.LOW]: 'https://schema.org/LimitedAvailability',
+  [STOCK_STATUS.OUT]: 'https://schema.org/OutOfStock',
+}
 
 export default async function ProductPage({ params }: Props) {
   const { locale: rawLocale, slug } = await params
@@ -57,8 +85,30 @@ export default async function ProductPage({ params }: Props) {
   const finalPrice = applyPromo(product.priceDkk, promoPercent)
   const imageUrl = getProductImageUrl(product)
 
+  // Product structured data for search results (audit item 31). '<' is
+  // escaped so a product title can never close the script element.
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: product.title,
+    sku: product.sku,
+    ...(imageUrl ? { image: [imageUrl] } : {}),
+    ...(product.countryOfOrigin ? { countryOfOrigin: product.countryOfOrigin } : {}),
+    offers: {
+      '@type': 'Offer',
+      url: localeUrl(`/produs/${encodeURIComponent(product.sku)}`, locale),
+      priceCurrency: 'DKK',
+      price: finalPrice.toFixed(2),
+      availability: SCHEMA_AVAILABILITY[product.stockStatus ?? ''] ?? 'https://schema.org/InStock',
+    },
+  }
+
   return (
     <div className="space-y-16">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
+      />
       <div className="grid gap-8 md:grid-cols-2 md:gap-12">
         {/* Double bezel: the photo sits in a wood-toned tray, framed like goods
             on a market counter rather than floating on the page. */}

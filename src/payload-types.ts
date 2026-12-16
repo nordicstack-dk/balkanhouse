@@ -244,7 +244,7 @@ export interface Product {
    */
   title: string;
   /**
-   * Price in DKK, VAT included (e.g. 49.95).
+   * Price in DKK, VAT included (e.g. 49.95). At most 2 decimals.
    */
   priceDkk: number;
   /**

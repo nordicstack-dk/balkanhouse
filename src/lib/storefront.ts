@@ -353,6 +353,83 @@ async function loadGlobalCached<T>(
  * language can have its own copy. Cached under the shared 'pages' tag, which the
  * global afterChange hooks invalidate on every edit.
  */
+/**
+ * Slugs and SKUs for the sitemap (audit item 31): published products only,
+ * and categories by their default-locale slug (the URL segment the shop uses).
+ */
+export async function getSitemapData(): Promise<{
+  products: { sku: string; updatedAt?: string }[]
+  categories: { slugs: Partial<Record<Locale, string>>; updatedAt?: string }[]
+}> {
+  return unstable_cache(
+    async () => {
+      const payload = await getPayloadClient()
+      const [products, categories] = await Promise.all([
+        payload.find({
+          collection: 'products',
+          where: PUBLISHED,
+          pagination: false,
+          depth: 0,
+          select: { sku: true, updatedAt: true },
+        }),
+        payload.find({
+          collection: 'categories',
+          // Slugs are localized: every language's URL segment.
+          locale: 'all',
+          pagination: false,
+          depth: 0,
+          select: { slug: true, updatedAt: true },
+        }),
+      ])
+      return {
+        products: products.docs
+          .filter((p) => typeof p.sku === 'string' && p.sku)
+          .map((p) => ({ sku: p.sku as string, updatedAt: p.updatedAt })),
+        categories: categories.docs
+          .map((c) => ({
+            slugs: localizedValues((c as { slug?: unknown }).slug),
+            updatedAt: c.updatedAt,
+          }))
+          .filter((c) => Boolean(c.slugs.ro)),
+      }
+    },
+    ['storefront', 'sitemap'],
+    { revalidate: REVALIDATE_SECONDS, tags: ['products', 'categories'] },
+  )()
+}
+
+/** `{ ro, da, en }` from a locale:'all' field, ignoring empty values. */
+function localizedValues(value: unknown): Partial<Record<Locale, string>> {
+  const out: Partial<Record<Locale, string>> = {}
+  if (value && typeof value === 'object') {
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (typeof v === 'string' && v) out[k as Locale] = v
+    }
+  } else if (typeof value === 'string' && value) {
+    out.ro = value
+  }
+  return out
+}
+
+/** Every language's slug for one category, for its hreflang alternates. */
+export async function getCategorySlugs(categoryId: number): Promise<Partial<Record<Locale, string>>> {
+  return unstable_cache(
+    async () => {
+      const payload = await getPayloadClient()
+      const doc = await payload.findByID({
+        collection: 'categories',
+        id: categoryId,
+        locale: 'all',
+        depth: 0,
+        select: { slug: true },
+      })
+      return localizedValues((doc as { slug?: unknown }).slug)
+    },
+    ['storefront', 'category-slugs', String(categoryId)],
+    { revalidate: REVALIDATE_SECONDS, tags: ['categories'] },
+  )()
+}
+
 export async function getAboutContent(locale: Locale): Promise<About> {
   return loadGlobalCached(
     ['storefront', 'about', locale],

@@ -485,7 +485,8 @@ Verdict key: **Confirmed** = the claim holds as written. **Partly confirmed** = 
 
 ## F. SEO, performance, accessibility
 
-- [ ] 31. No robots.txt, sitemap, canonical, per-page titles or product JSON-LD
+- [x] 31. No robots.txt, sitemap, canonical, per-page titles or product JSON-LD
+  - **Fixed in batch 8a**, middleware no longer matches robots/sitemap/favicon; `src/app/robots.ts` and `sitemap.ts` (static pages, categories with per-language slugs, published products × locales); `generateMetadata` with title, canonical and hreflang on home, shop, offers, category and product pages; Product JSON-LD on the product page. Checked on a dev server: both files 200, canonical and alternates present.
   - **Verdict:** Confirmed.
   - **Severity:** High (SEO; keep).
   - **Evidence:**
@@ -500,7 +501,8 @@ Verdict key: **Confirmed** = the claim holds as written. **Partly confirmed** = 
     - Add `Product` JSON-LD on the product page.
     - Batch 8a.
 
-- [ ] 32. Unknown product URLs return HTTP 200 with a client-side 404
+- [x] 32. Unknown product URLs return HTTP 200 with a client-side 404
+  - **Fixed in batch 8a** (reproduced and re-checked on the dev server only): `produs/[slug]/loading.tsx` removed and the home `loading.tsx` moved into `[locale]/(home)/`, so no Suspense boundary sits above the product page; `/ro/produs/DOES-NOT-EXIST-XYZ` now answers 404 in dev. Production still to be confirmed with `curl` after deploy. Unknown **category** URLs still answer 200 (the shop layout has its own `loading.tsx`); not in this item.
   - **Verdict:** Partly confirmed. Reproduced on the dev server; the production behaviour is unverified and the proposed fix is incomplete.
   - **Severity:** Medium → **Low/Medium**.
   - **Evidence:**
@@ -530,7 +532,8 @@ Verdict key: **Confirmed** = the claim holds as written. **Partly confirmed** = 
     - Slim the category props.
     - Batch 8b; the product page line 116 is also edited in batch 8a, so do 8b after 8a.
 
-- [ ] 34. `<html>` has no `lang`
+- [x] 34. `<html>` has no `lang`
+  - **Fixed in batch 8a**, `[locale]/layout.tsx` is now the storefront root layout and renders `<html lang={locale}>` from the route parameter (no `getLocale()`, ISR kept); `(frontend)/layout.tsx` removed. Checked: `lang="ro"` and `lang="da"`.
   - **Verdict:** Confirmed.
   - **Severity:** High (WCAG 3.1.1; keep).
   - **Evidence:** `(frontend)/layout.tsx:26` renders `<html className=…>`. In the browser, `document.documentElement.lang === ""` on `/ro/shop`.
@@ -541,6 +544,7 @@ Verdict key: **Confirmed** = the claim holds as written. **Partly confirmed** = 
     - Batch 8a.
 
 - [ ] 35. Contrast failures, image links named only by the stock badge, search input named only by its placeholder, no card headings, no skip link
+  - **Partly fixed in batch 8a**: skip link to `<main id="main">` (translated). Remaining: batch 8b.
   - **Verdict:** Confirmed, with corrections.
   - **Severity:** Medium (keep).
   - **Evidence:**
@@ -583,7 +587,8 @@ Verdict key: **Confirmed** = the claim holds as written. **Partly confirmed** = 
     - Rename `cart.submitOrder` to "Continuă spre finalizare" (and the `da`/`en` equivalents).
     - Batch 3.
 
-- [ ] 38. `/favicon.ico` returns 404 from the middleware, and there is no icon file
+- [x] 38. `/favicon.ico` returns 404 from the middleware, and there is no icon file
+  - **Fixed in batch 8a**, placeholder `src/app/icon.svg` and a 16/32/48 px `favicon.ico` generated from it (WovenMark in cream on burgundy `#6b1d2a`); middleware no longer intercepts `/favicon.ico`. Replace with the owner's artwork when available.
   - **Verdict:** Confirmed.
   - **Severity:** Low (keep).
   - **Evidence:**
