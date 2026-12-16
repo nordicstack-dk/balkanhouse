@@ -10,12 +10,24 @@ import { exitAfter, findMissingSchema } from './lib/schema-check'
  *
  * It never changes the database. Apply schema changes deliberately with
  * `pnpm db:push` from an interactive terminal (see README).
+ *
+ * It also checks PAYLOAD_SECRET before connecting (review REV-2): on Vercel or
+ * with NODE_ENV=production a short or placeholder secret fails here, i.e.
+ * fails the build, instead of deploying and then 500ing every page. Local runs
+ * against a dev database are not affected.
  */
 process.env.PAYLOAD_DISABLE_DB_PUSH = 'true'
 
 async function main() {
   exitAfter(120_000, 'db-check')
   // Imported after the env flag is set, so the config is built with push off.
+  const { checkPayloadSecretForDeploy } = await import('../src/payload.config')
+  try {
+    checkPayloadSecretForDeploy()
+  } catch (err) {
+    console.error(`[db-check] FAILED: ${err instanceof Error ? err.message : String(err)}`)
+    process.exit(1)
+  }
   const { getPayloadClient } = await import('../src/lib/payload')
   console.log('[db-check] connecting (schema push disabled)...')
   const payload = await getPayloadClient()
