@@ -7,25 +7,40 @@ import { ALLERGEN_EU, STOCK_STATUS, UNIT, isMeasureUnit } from '@/lib/contracts'
 import { createSkuImageResolver } from '@/lib/product-image-link'
 import { normalizeForSearch } from '@/lib/search'
 import { revalidateStorefrontTags } from '@/lib/revalidate-storefront'
+import { hasAtMostTwoDecimals } from '@/lib/pricing'
+
+export { hasAtMostTwoDecimals }
 
 type Locale = 'ro' | 'da' | 'en'
 const LOCALES: Locale[] = ['ro', 'da', 'en']
+
+/**
+ * A file-level problem the merchant must fix (bad cell, duplicate SKU, wrong
+ * file type). The API answers 422 with the message instead of a bare 500.
+ */
+export class ImportFileError extends Error {}
 
 interface ImportRow {
   sku: string
   title: Partial<Record<Locale, string>>
   priceDkk: number
-  unit: Unit
+  /**
+   * Undefined when the cell is blank (audit item 22): an update then keeps the
+   * product's current unit, status and allergens. New rows get the defaults
+   * (piece, hidden, none) when created.
+   */
+  unit?: Unit
   /** Net weight of one pack in grams; undefined leaves any existing value alone. */
   netWeightGrams?: number
   /** Net volume of one pack in millilitres; mutually exclusive with the weight. */
   netVolumeMl?: number
-  /** A blank cell parses to 'hidden', so a half-filled row never goes on sale. */
-  stockStatus: StockStatus
+  /** Blank → undefined: kept on update, 'hidden' on create (never on sale half-filled). */
+  stockStatus?: StockStatus
   categorySlug?: string
   /** Display name for a category the import has to create. */
   categoryName: Partial<Record<Locale, string>>
-  allergens: AllergenEU[]
+  /** Blank → undefined (kept on update). An explicit "none" clears them. */
+  allergens?: AllergenEU[]
   ingredients: Partial<Record<Locale, string>>
   description: Partial<Record<Locale, string>>
   countryOfOrigin?: string
@@ -70,7 +85,15 @@ export type ImportProductsResult = {
     priceDkk: number
     stockStatus: string
     imageNote: string
+    /** Whether the SKU already exists, and what would change (old → new). */
+    existing: boolean
+    changes: string[]
   }>
+  /**
+   * Rows of this chunk that could not be written (audit item 23). The rest of
+   * the chunk is still written; the caller shows these with their row numbers.
+   */
+  errors: Array<{ row: number; sku: string; error: string }>
 }
 
 /**
@@ -100,7 +123,7 @@ function parseStockStatus(value: string): StockStatus {
     epuizat: STOCK_STATUS.OUT,
     hidden: STOCK_STATUS.HIDDEN,
     ascuns: STOCK_STATUS.HIDDEN,
-    'ascunse': STOCK_STATUS.HIDDEN,
+    ascunse: STOCK_STATUS.HIDDEN,
     skjult: STOCK_STATUS.HIDDEN,
   }
 
@@ -123,7 +146,12 @@ function parseUnit(value: string): Unit {
     return UNIT.KG
   }
 
-  if (normalized === UNIT.LITRE || normalized === 'liter' || normalized === 'litru' || normalized === 'l') {
+  if (
+    normalized === UNIT.LITRE ||
+    normalized === 'liter' ||
+    normalized === 'litru' ||
+    normalized === 'l'
+  ) {
     return UNIT.LITRE
   }
 
@@ -318,12 +346,17 @@ function parseRow(row: Record<string, string>, lineNumber: number): ImportRow {
   }
 
   const priceRaw = getCell(row, 'price_dkk', 'price')
-  const priceDkk = Number(priceRaw)
+  const priceDkk = Number(String(priceRaw).replace(',', '.'))
   if (!priceRaw || Number.isNaN(priceDkk) || priceDkk < 0) {
     throw new Error(`Row ${lineNumber}: invalid price_dkk "${priceRaw}"`)
   }
+  // Øre precision only (audit item 10): 12.345 is a typo, not a price.
+  if (!hasAtMostTwoDecimals(priceDkk)) {
+    throw new Error(`Row ${lineNumber}: price_dkk "${priceRaw}" has more than 2 decimals`)
+  }
 
-  const unit = at(() => parseUnit(getCell(row, 'unit') || UNIT.PIECE))
+  const unitRaw = getCell(row, 'unit')
+  const unit = unitRaw ? at(() => parseUnit(unitRaw)) : undefined
 
   const positiveNumber = (raw: string, column: string): number | undefined => {
     if (!raw) return undefined
@@ -354,20 +387,21 @@ function parseRow(row: Record<string, string>, lineNumber: number): ImportRow {
   // On a per-measure product, price_dkk is already the price of one kilogram or
   // litre, so a pack size there means the price was almost certainly entered as
   // a pack price. Left through, it undercharges on every sale.
-  if (isMeasureUnit(unit) && (netWeightGrams != null || netVolumeMl != null)) {
+  if (unit && isMeasureUnit(unit) && (netWeightGrams != null || netVolumeMl != null)) {
     throw new Error(
       `Row ${lineNumber}: unit is "${unit}", so price_dkk is already the price per ${unit} — clear net_weight_g/net_volume_ml, or set unit to "piece" and enter the pack price`,
     )
   }
 
-  // A blank cell hides the product rather than defaulting it to "in stock":
-  // silently putting a half-filled row on sale is the worse failure, and it
-  // used to reset products the merchant had marked Epuizat in the admin.
+  // A blank cell keeps an existing product's status (audit item 22: a
+  // price-only sheet used to hide the whole catalogue) and hides a new one:
+  // silently putting a half-filled new row on sale is the worse failure.
   const stockRaw = getCell(row, 'stock_status')
-  const stockStatus = stockRaw ? at(() => parseStockStatus(stockRaw)) : STOCK_STATUS.HIDDEN
+  const stockStatus = stockRaw ? at(() => parseStockStatus(stockRaw)) : undefined
   const categorySlug = getCell(row, 'category_slug', 'category') || undefined
   const categoryName = parseLocalizedField(row, 'category_name')
-  const allergens = at(() => parseAllergens(getCell(row, 'allergens')))
+  const allergensRaw = getCell(row, 'allergens')
+  const allergens = allergensRaw ? at(() => parseAllergens(allergensRaw)) : undefined
   const title = parseLocalizedField(row, 'title')
   const ingredients = parseLocalizedField(row, 'ingredients')
   const description = parseLocalizedField(row, 'description')
@@ -435,33 +469,16 @@ async function upsertMedia(payload: Payload, imagePath: string, alt: string): Pr
   return created.id
 }
 
-function parseCsvRows(content: string): Record<string, string>[] {
-  const lines = content.split(/\r?\n/).filter((line) => line.trim())
-
-  if (lines.length < 2) {
-    return []
-  }
-
-  const headers = lines[0].split(',').map(normalizeHeader)
-
-  return lines.slice(1).map((line) => {
-    const values = line.split(',')
-    const row: Record<string, string> = {}
-
-    headers.forEach((header, index) => {
-      row[header] = (values[index] ?? '').trim()
-    })
-
-    return row
-  })
-}
-
-async function parseXlsxRows(buffer: Buffer): Promise<Record<string, string>[]> {
+async function parseSheetRows(
+  source: Buffer | string,
+  type: 'buffer' | 'string',
+): Promise<Record<string, string>[]> {
   // xlsx@0.18 is CommonJS: under ESM only some helpers are re-exported as named
   // bindings (read is available on default), so go through the default export.
   const xlsxModule = await import('xlsx')
   const xlsx = xlsxModule.default ?? xlsxModule
-  const workbook = xlsx.read(buffer, { type: 'buffer' })
+  // raw: cell text as typed, so "0123" SKUs and "12,50" prices are not coerced.
+  const workbook = xlsx.read(source, { type, raw: type === 'string' })
   const sheetName = workbook.SheetNames[0]
 
   if (!sheetName) {
@@ -489,14 +506,17 @@ export async function readRowsFromBuffer(
   const ext = path.extname(filename).toLowerCase()
 
   if (ext === '.csv') {
-    return parseCsvRows(buffer.toString('utf8'))
+    // SheetJS parses quoted fields ("Brânză, 400 g") and ';' separators, which
+    // line.split(',') did not (audit item 24). Decoded as UTF-8 first so
+    // diacritics survive; a leading BOM is dropped.
+    return parseSheetRows(buffer.toString('utf8').replace(/^\uFEFF/, ''), 'string')
   }
 
   if (ext === '.xlsx' || ext === '.xls') {
-    return parseXlsxRows(buffer)
+    return parseSheetRows(buffer, 'buffer')
   }
 
-  throw new Error(`Unsupported file type "${ext}". Use .xlsx or .csv`)
+  throw new ImportFileError(`Unsupported file type "${ext}". Use .xlsx or .csv`)
 }
 
 async function findCategoryId(payload: Payload, slug: string): Promise<number | undefined> {
@@ -577,7 +597,13 @@ export async function importProductsFromBuffer(
   }
 
   const rawRows = await readRowsFromBuffer(input.buffer, input.filename)
-  const rows = rawRows.map((row, index) => parseRow(row, index + 2))
+  const rows = rawRows.map((row, index) => {
+    try {
+      return parseRow(row, index + 2)
+    } catch (err) {
+      throw new ImportFileError(err instanceof Error ? err.message : String(err))
+    }
+  })
 
   const rowsBySku = new Map<string, number[]>()
   rows.forEach((row, index) => {
@@ -596,15 +622,28 @@ export async function importProductsFromBuffer(
       .slice(0, 10)
       .map(({ sku, rows: at }) => `  ${sku} — rows ${at.join(', ')}`)
       .join('\n')
-    const more =
-      duplicateSkus.length > 10 ? `\n  …and ${duplicateSkus.length - 10} more` : ''
-    throw new Error(
+    const more = duplicateSkus.length > 10 ? `\n  …and ${duplicateSkus.length - 10} more` : ''
+    throw new ImportFileError(
       `${duplicateSkus.length} duplicate SKU(s) in the file. Each SKU must appear on one row only — otherwise the last row silently replaces the earlier product.\n${shown}${more}`,
     )
   }
 
   if (dryRun) {
+    // Show what each existing SKU would change (audit item 22), so a sheet that
+    // would hide or reprice the catalogue is visible before it is applied.
+    const existingForPreview = new Map<string, Record<string, unknown>>()
+    if (rows.length) {
+      const found = await payload.find({
+        collection: 'products',
+        where: { sku: { in: rows.map((r) => r.sku) } },
+        pagination: false,
+        depth: 0,
+        locale: 'ro',
+      })
+      for (const doc of found.docs) existingForPreview.set(String(doc.sku), doc as never)
+    }
     return {
+      errors: [],
       rowCount: rows.length,
       created: 0,
       updated: 0,
@@ -631,10 +670,16 @@ export async function importProductsFromBuffer(
           // Spell out the blank case, so the merchant sees which rows the
           // import would take off the storefront before committing.
           stockStatus:
-            row.stockStatus === STOCK_STATUS.HIDDEN
-              ? 'ascuns (nu apare în magazin)'
-              : row.stockStatus,
+            row.stockStatus === undefined
+              ? existingForPreview.has(row.sku)
+                ? '(neschimbat)'
+                : 'ascuns (nu apare în magazin)'
+              : row.stockStatus === STOCK_STATUS.HIDDEN
+                ? 'ascuns (nu apare în magazin)'
+                : row.stockStatus,
           imageNote,
+          existing: existingForPreview.has(row.sku),
+          changes: describeChanges(row, existingForPreview.get(row.sku)),
         }
       }),
     }
@@ -683,7 +728,10 @@ export async function importProductsFromBuffer(
   const nextOffset = offset + chunk.length < rows.length ? offset + chunk.length : null
 
   // One query for every SKU in the chunk, instead of one per row.
-  const existingBySku = new Map<string, { id: number; images?: unknown }>()
+  const existingBySku = new Map<
+    string,
+    { id: number; images?: unknown; titles?: Partial<Record<Locale, string>> }
+  >()
   if (chunk.length) {
     const found = await payload.find({
       collection: 'products',
@@ -691,11 +739,22 @@ export async function importProductsFromBuffer(
       limit: chunk.length,
       pagination: false,
       depth: 0,
+      // Every locale's title, to repair a product saved without a Romanian one.
+      locale: 'all',
     })
     for (const doc of found.docs) {
-      existingBySku.set(String(doc.sku), { id: doc.id as number, images: doc.images })
+      const title = (doc as { title?: unknown }).title
+      existingBySku.set(String(doc.sku), {
+        id: doc.id as number,
+        images: doc.images,
+        titles:
+          title && typeof title === 'object'
+            ? (title as Partial<Record<Locale, string>>)
+            : undefined,
+      })
     }
   }
+  const errors: ImportProductsResult['errors'] = []
 
   // A few distinct categories across hundreds of rows; look each up once.
   // Media + blob indexes built once, so a SKU with no picture costs nothing
@@ -720,120 +779,143 @@ export async function importProductsFromBuffer(
     return id
   }
 
-  for (const row of chunk) {
-    const category = row.categorySlug
-      ? await categoryIdFor(row.categorySlug, row.categoryName)
-      : undefined
+  for (const [chunkIndex, row] of chunk.entries()) {
+    const lineNumber = offset + chunkIndex + 2
+    // One bad row must not abort the chunk with a bare 500 (audit item 23):
+    // record it with its row number and carry on with the rest.
+    try {
+      const category = row.categorySlug
+        ? await categoryIdFor(row.categorySlug, row.categoryName)
+        : undefined
 
-    const baseData = {
-      sku: row.sku,
-      priceDkk: row.priceDkk,
-      unit: row.unit,
-      stockStatus: row.stockStatus,
-      allergens: row.allergens,
-      countryOfOrigin: row.countryOfOrigin,
-      // Blank cells leave an existing value alone, matching keyword/category.
-      ...(row.netWeightGrams != null ? { netWeightGrams: row.netWeightGrams } : {}),
-      ...(row.netVolumeMl != null ? { netVolumeMl: row.netVolumeMl } : {}),
-      ...(row.keyword ? { keyword: row.keyword } : {}),
-      ...(category ? { category } : {}),
-    }
-
-    const existing = existingBySku.get(row.sku)
-
-    if (existing) {
-      const id = existing.id
-      const images = await imagesFieldFor(row, existing.images)
-
-      await payload.update({
-        collection: 'products',
-        id,
-        data: {
-          ...baseData,
-          ...(row.title.ro ? { title: row.title.ro } : {}),
-          ...(images ? { images } : {}),
-        },
-        locale: 'ro',
-        context: IMPORT_CONTEXT,
-      })
-
-      for (const locale of LOCALES) {
-        const localizedData: Record<string, unknown> = {}
-
-        if (row.title[locale]) {
-          localizedData.title = row.title[locale]
-        }
-
-        if (row.ingredients[locale]) {
-          localizedData.ingredients = row.ingredients[locale]
-        }
-
-        if (row.description[locale]) {
-          localizedData.description = toRichText(row.description[locale]!)
-        }
-
-        if (Object.keys(localizedData).length > 0) {
-          await payload.update({
-            collection: 'products',
-            id,
-            data: localizedData,
-            locale,
-            context: IMPORT_CONTEXT,
-          })
-        }
+      const baseData = {
+        sku: row.sku,
+        priceDkk: row.priceDkk,
+        // Blank unit / status / allergens leave an existing product alone
+        // (audit item 22); new products get the defaults in the create branch.
+        ...(row.unit ? { unit: row.unit } : {}),
+        ...(row.stockStatus ? { stockStatus: row.stockStatus } : {}),
+        ...(row.allergens ? { allergens: row.allergens } : {}),
+        ...(row.countryOfOrigin ? { countryOfOrigin: row.countryOfOrigin } : {}),
+        // Blank cells leave an existing value alone, matching keyword/category.
+        ...(row.netWeightGrams != null ? { netWeightGrams: row.netWeightGrams } : {}),
+        ...(row.netVolumeMl != null ? { netVolumeMl: row.netVolumeMl } : {}),
+        ...(row.keyword ? { keyword: row.keyword } : {}),
+        ...(category ? { category } : {}),
       }
 
-      updated += 1
-    } else {
-      const images = await imagesFieldFor(row, undefined)
+      const existing = existingBySku.get(row.sku)
 
-      const createdDoc = await payload.create({
-        collection: 'products',
-        data: {
-          ...baseData,
-          title: row.title.ro ?? row.sku,
-          ingredients: row.ingredients.ro,
-          description: row.description.ro ? toRichText(row.description.ro) : undefined,
-          ...(images ? { images } : {}),
-        },
-        locale: 'ro',
-        context: IMPORT_CONTEXT,
-      })
+      if (existing) {
+        const id = existing.id
+        const images = await imagesFieldFor(row, existing.images)
 
-      for (const locale of LOCALES) {
-        if (locale === 'ro') {
-          continue
+        // A product saved only under another admin locale has no Romanian title,
+        // and the required, localized title then fails every 'ro' write
+        // (audit item 23). Repair it from the sheet or the other locales.
+        const roTitle =
+          row.title.ro ||
+          (existing.titles?.ro?.trim()
+            ? undefined
+            : existing.titles?.en || existing.titles?.da || row.title.en || row.title.da || row.sku)
+
+        await payload.update({
+          collection: 'products',
+          id,
+          data: {
+            ...baseData,
+            ...(roTitle ? { title: roTitle } : {}),
+            ...(images ? { images } : {}),
+          },
+          locale: 'ro',
+          context: IMPORT_CONTEXT,
+        })
+
+        for (const locale of LOCALES) {
+          const localizedData: Record<string, unknown> = {}
+
+          if (row.title[locale]) {
+            localizedData.title = row.title[locale]
+          }
+
+          if (row.ingredients[locale]) {
+            localizedData.ingredients = row.ingredients[locale]
+          }
+
+          if (row.description[locale]) {
+            localizedData.description = toRichText(row.description[locale]!)
+          }
+
+          if (Object.keys(localizedData).length > 0) {
+            await payload.update({
+              collection: 'products',
+              id,
+              data: localizedData,
+              locale,
+              context: IMPORT_CONTEXT,
+            })
+          }
         }
 
-        const localizedData: Record<string, unknown> = {}
+        updated += 1
+      } else {
+        const images = await imagesFieldFor(row, undefined)
 
-        if (row.title[locale]) {
-          localizedData.title = row.title[locale]
+        const createdDoc = await payload.create({
+          collection: 'products',
+          data: {
+            ...baseData,
+            unit: row.unit ?? UNIT.PIECE,
+            stockStatus: row.stockStatus ?? STOCK_STATUS.HIDDEN,
+            allergens: row.allergens ?? [],
+            title: row.title.ro ?? row.title.en ?? row.title.da ?? row.sku,
+            ingredients: row.ingredients.ro,
+            description: row.description.ro ? toRichText(row.description.ro) : undefined,
+            ...(images ? { images } : {}),
+          },
+          locale: 'ro',
+          context: IMPORT_CONTEXT,
+        })
+
+        for (const locale of LOCALES) {
+          if (locale === 'ro') {
+            continue
+          }
+
+          const localizedData: Record<string, unknown> = {}
+
+          if (row.title[locale]) {
+            localizedData.title = row.title[locale]
+          }
+
+          if (row.ingredients[locale]) {
+            localizedData.ingredients = row.ingredients[locale]
+          }
+
+          if (row.description[locale]) {
+            localizedData.description = toRichText(row.description[locale]!)
+          }
+
+          if (Object.keys(localizedData).length > 0) {
+            await payload.update({
+              collection: 'products',
+              id: createdDoc.id,
+              data: localizedData,
+              locale,
+              context: IMPORT_CONTEXT,
+            })
+          }
         }
 
-        if (row.ingredients[locale]) {
-          localizedData.ingredients = row.ingredients[locale]
-        }
-
-        if (row.description[locale]) {
-          localizedData.description = toRichText(row.description[locale]!)
-        }
-
-        if (Object.keys(localizedData).length > 0) {
-          await payload.update({
-            collection: 'products',
-            id: createdDoc.id,
-            data: localizedData,
-            locale,
-            context: IMPORT_CONTEXT,
-          })
-        }
+        // Defensive: duplicates are rejected up front, but if that ever changes a
+        // later row with the same SKU must update this record, not re-create it.
+        existingBySku.set(row.sku, { id: createdDoc.id as number, images: undefined })
+        created += 1
       }
-
-      // Defensive: duplicates are rejected up front, but if that ever changes a
-      // later row with the same SKU must update this record, not re-create it.
-      existingBySku.set(row.sku, { id: createdDoc.id as number, images: undefined })
-      created += 1
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err)
+      console.error('[import-products] row failed', { row: lineNumber, sku: row.sku, message })
+      errors.push({ row: lineNumber, sku: row.sku, error: message })
     }
   }
 
@@ -853,5 +935,26 @@ export async function importProductsFromBuffer(
     processed: chunk.length,
     nextOffset,
     dryRun: false,
+    errors,
   }
+}
+
+/** "price 12.00 → 13.50", "status in → hidden" for the dry-run preview. */
+export function describeChanges(
+  row: Pick<ImportRow, 'priceDkk' | 'unit' | 'stockStatus' | 'allergens' | 'title'>,
+  existing: Record<string, unknown> | undefined,
+): string[] {
+  if (!existing) return []
+  const changes: string[] = []
+  const add = (label: string, from: unknown, to: unknown) => {
+    const a = Array.isArray(from) ? [...from].sort().join(', ') || 'none' : String(from ?? '—')
+    const b = Array.isArray(to) ? [...to].sort().join(', ') || 'none' : String(to ?? '—')
+    if (a !== b) changes.push(`${label} ${a} → ${b}`)
+  }
+  add('price', existing.priceDkk, row.priceDkk)
+  if (row.unit) add('unit', existing.unit, row.unit)
+  if (row.stockStatus) add('status', existing.stockStatus, row.stockStatus)
+  if (row.allergens) add('allergens', existing.allergens, row.allergens)
+  if (row.title.ro) add('title', existing.title, row.title.ro)
+  return changes
 }

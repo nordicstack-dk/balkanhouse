@@ -13,6 +13,13 @@ import {
 } from '@/lib/product-image-link'
 import { formatProductAdminLabel, resolveLocalizedString } from '@/lib/products/admin-label'
 import { revalidateStorefrontTags } from '@/lib/revalidate-storefront'
+import { hasAtMostTwoDecimals } from '@/lib/pricing'
+
+/** 12.340000001 → 12.34; anything with a real third decimal is left for validate. */
+function roundFloatNoiseToOre(value: unknown): unknown {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return value
+  return hasAtMostTwoDecimals(value) ? Math.round(value * 100) / 100 : value
+}
 
 /**
  * A pack size on a per-measure product is always a data-entry mistake, and an
@@ -155,9 +162,19 @@ export const Products: CollectionConfig = {
       type: 'number',
       required: true,
       min: 0,
+      // Øre precision only (audit item 10): float noise such as 12.340000001
+      // is rounded away on save; a real third decimal (12.345) is rejected.
+      hooks: {
+        beforeValidate: [({ value }) => roundFloatNoiseToOre(value)],
+      },
+      validate: (value: unknown) =>
+        value == null || (typeof value === 'number' && hasAtMostTwoDecimals(value))
+          ? true
+          : 'Use at most 2 decimals (øre), e.g. 49.95.',
       admin: {
         position: 'sidebar',
-        description: 'Price in DKK, VAT included (e.g. 49.95).',
+        step: 0.01,
+        description: 'Price in DKK, VAT included (e.g. 49.95). At most 2 decimals.',
       },
     },
     {

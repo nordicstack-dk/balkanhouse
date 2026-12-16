@@ -15,6 +15,12 @@ export function toOre(amountDkk: number): number {
   return Math.round(Number((amountDkk * 100).toFixed(4)))
 }
 
+/** True when an amount has no more than øre precision (float noise tolerated). */
+export function hasAtMostTwoDecimals(value: number): boolean {
+  const scaled = value * 100
+  return Math.abs(scaled - Math.round(scaled)) < 1e-6
+}
+
 export function fromOre(ore: number): number {
   return ore / 100
 }

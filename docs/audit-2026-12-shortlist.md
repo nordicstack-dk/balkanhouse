@@ -166,8 +166,8 @@ Verdict key: **Confirmed** = the claim holds as written. **Partly confirmed** = 
     - Have the confirmation page look up the order by number and show the total and the email it was sent to, only when the order exists (see item 14).
     - Batch 3. The confirmation-page part comes after batch 1, which also edits that page.
 
-- [ ] 10. Float DKK rounding is off by 1 øre on half-øre cases, and 3-decimal prices are accepted
-  - **Partly fixed in batch 4**: `applyPromo`, line totals, order totals and the cart subtotal compute in integer øre (`toOre`). Remaining: `priceDkk` 2-decimal validation on save (batch 6).
+- [x] 10. Float DKK rounding is off by 1 øre on half-øre cases, and 3-decimal prices are accepted
+  - **Fixed in batches 4 and 6**, integer-øre math in batch 4; batch 6 rejects more than 2 decimals on `priceDkk` (field `validate`, float noise rounded in `beforeValidate`, admin step 0.01) and in the import with the row number.
   - **Verdict:** Confirmed.
   - **Severity:** Low (keep).
   - **Evidence:**
@@ -363,7 +363,8 @@ Verdict key: **Confirmed** = the claim holds as written. **Partly confirmed** = 
 
 ## D. Import and admin
 
-- [ ] 22. Import blanks overwrite `unit`, `stock_status` and `allergens` for existing SKUs
+- [x] 22. Import blanks overwrite `unit`, `stock_status` and `allergens` for existing SKUs
+  - **Fixed in batch 6**, blank `unit`, `stock_status` and `allergens` parse to undefined and leave an existing product alone (defaults only for new rows; `none` still clears allergens); the dry run lists old → new per existing SKU (CLI output).
   - **Verdict:** Confirmed. The line numbers are off by one.
   - **Severity:** High (keep). A price-only sheet hides the whole published catalogue.
   - **Evidence:**
@@ -376,7 +377,8 @@ Verdict key: **Confirmed** = the claim holds as written. **Partly confirmed** = 
     - In the dry run, show old → new for existing SKUs (`:606-625`).
     - Batch 6.
 
-- [ ] 23. A product saved under the `en` admin locale breaks later default-locale writes and the import, with a 500 and no row number
+- [x] 23. A product saved under the `en` admin locale breaks later default-locale writes and the import, with a 500 and no row number
+  - **Fixed in batch 6**, each row is written in its own try/catch; failures come back as `{row, sku, error}` with HTTP 422 while the rest of the chunk is written, and the panel lists them; a missing Romanian title is repaired from the other locales on update; file-level errors (bad cell, duplicate SKU) answer 422 with the row number instead of 500. The optional `beforeValidate` ro-title check on Products was not added.
   - **Verdict:** Confirmed.
   - **Severity:** Medium (keep).
   - **Evidence:**
@@ -390,7 +392,8 @@ Verdict key: **Confirmed** = the claim holds as written. **Partly confirmed** = 
     - Optionally validate in `Products` `beforeValidate` that a `ro` title exists.
     - Batch 6.
 
-- [ ] 24. CSV parsed with `line.split(',')`
+- [x] 24. CSV parsed with `line.split(',')`
+  - **Fixed in batch 6**, `.csv` goes through SheetJS (UTF-8 decoded, BOM dropped, quotes and `;` separators handled, cells kept as text).
   - **Verdict:** Confirmed.
   - **Severity:** Medium → **Low**. Only `.csv` uploads use this path; the xlsx template goes through SheetJS.
   - **Evidence:**

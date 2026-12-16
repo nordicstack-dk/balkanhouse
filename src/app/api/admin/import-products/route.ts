@@ -2,7 +2,7 @@ import path from 'path'
 import { headers } from 'next/headers'
 import { NextResponse } from 'next/server'
 
-import { importProductsFromBuffer } from '@/lib/import-products'
+import { ImportFileError, importProductsFromBuffer } from '@/lib/import-products'
 import { getPayloadClient } from '@/lib/payload'
 
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024
@@ -70,10 +70,17 @@ export async function POST(request: Request) {
       { replaceImages, dryRun, offset, limit },
     )
 
-    return NextResponse.json(summary)
+    // Rows that failed are listed with their row number and SKU; the rest of
+    // the chunk was written. 422 tells the client to show them (audit item 23).
+    return NextResponse.json(summary, { status: summary.errors.length ? 422 : 200 })
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Import failed'
     console.error('[import-products]', error)
-    return NextResponse.json({ error: message }, { status: 500 })
+    // A problem in the file itself (bad cell, duplicate SKU) is the merchant's
+    // to fix, with the row number in the message; anything else is ours.
+    return NextResponse.json(
+      { error: message },
+      { status: error instanceof ImportFileError ? 422 : 500 },
+    )
   }
 }

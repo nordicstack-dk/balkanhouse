@@ -66,13 +66,17 @@ async function main(): Promise<void> {
   if (result.dryRun && result.preview) {
     for (const row of result.preview) {
       console.log(
-        `  ${row.sku} | ${row.title} | ${row.priceDkk} DKK | ${row.stockStatus} | image: ${row.imageNote}`,
+        `  ${row.sku} | ${row.title} | ${row.priceDkk} DKK | ${row.stockStatus} | image: ${row.imageNote}` +
+          (row.existing ? ` | ${row.changes.length ? row.changes.join('; ') : 'no change'}` : ' | new'),
       )
     }
     return
   }
 
   console.log(`Done. Created: ${result.created}, updated: ${result.updated}`)
+  for (const failure of result.errors) {
+    console.error(`  Row ${failure.row} (${failure.sku}) NOT imported: ${failure.error}`)
+  }
   console.log(`Images attached: ${result.imagesAttached}`)
   if (result.imagesMissing.length > 0) {
     console.log(

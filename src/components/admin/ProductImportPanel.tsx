@@ -10,6 +10,8 @@ type ImportSummary = {
   imagesAttached: number
   imagesMissing: string[]
   categoriesCreated: string[]
+  /** Rows that could not be written, with their sheet row number (audit item 23). */
+  rowErrors: { row: number; sku: string; error: string }[]
 }
 
 /** What one chunk request returns on top of the running totals. */
@@ -17,6 +19,7 @@ type ChunkResponse = ImportSummary & {
   processed: number
   nextOffset: number | null
   error?: string
+  errors?: { row: number; sku: string; error: string }[]
 }
 
 type Progress = { done: number; total: number }
@@ -97,6 +100,7 @@ export function ProductImportPanel() {
       imagesAttached: 0,
       imagesMissing: [],
       categoriesCreated: [],
+      rowErrors: [],
     }
     let offset = 0
 
@@ -115,7 +119,13 @@ export function ProductImportPanel() {
 
         const data = (await response.json().catch(() => ({}))) as ChunkResponse
 
-        if (!response.ok) {
+        // 422 with row errors: the rest of the chunk was written; collect the
+        // failed rows and carry on with the next chunk.
+        const rowErrorsOnly =
+          response.status === 422 && Array.isArray(data.errors) && data.errors.length > 0
+        if (rowErrorsOnly) totals.rowErrors.push(...(data.errors ?? []))
+
+        if (!response.ok && !rowErrorsOnly) {
           const where = offset > 0 ? ` after ${offset} of ${totals.rowCount} rows` : ''
           setState({
             status: 'error',
@@ -457,6 +467,18 @@ export function ProductImportPanel() {
               Created {state.summary.categoriesCreated.length} new categor
               {state.summary.categoriesCreated.length === 1 ? 'y' : 'ies'}:{' '}
               {state.summary.categoriesCreated.join(', ')} — rename them under Catalog → Categories.
+            </div>
+          )}
+          {state.summary.rowErrors.length > 0 && (
+            <div style={{ marginTop: '6px', color: '#9b2335', whiteSpace: 'pre-line' }}>
+              {state.summary.rowErrors.length} row(s) were NOT imported — fix them and import the
+              file again:
+              {'\n'}
+              {state.summary.rowErrors
+                .slice(0, 20)
+                .map((e) => `Row ${e.row} (${e.sku}): ${e.error}`)
+                .join('\n')}
+              {state.summary.rowErrors.length > 20 ? '\n…' : ''}
             </div>
           )}
           {state.summary.imagesMissing.length > 0 && (
