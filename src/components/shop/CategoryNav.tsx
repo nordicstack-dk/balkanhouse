@@ -7,16 +7,21 @@ import type { Category } from '@/payload-types'
 import { LinkPendingEdge } from '@/components/ui/LinkPending'
 import { OFFERS_SLUG } from '@/lib/promotions'
 
+/** The slim category shape the shop layout passes to the client (audit item 33). */
+export type NavCategory = Pick<Category, 'id' | 'slug' | 'name'>
+
 type CategoryNavProps = {
-  categories: Category[]
+  categories: NavCategory[]
   /** Hidden when nothing is discounted, so the row never leads to an empty page. */
   hasOffers?: boolean
 }
 
 /* A gold leading edge plus a paper surface, rather than a solid burgundy block
    that would fight the product grid for attention. */
+/* Below md the list is one horizontal, scrollable row of chips, so it does not
+   push the products below the first screen on a phone (audit item 36). */
 const rowBase =
-  'relative block rounded-core py-2 pl-4 pr-3 text-sm transition-all duration-300 ease-glide'
+  'relative block whitespace-nowrap rounded-full py-1.5 px-3.5 text-sm ring-1 ring-line/70 transition-all duration-300 ease-glide md:whitespace-normal md:rounded-core md:py-2 md:pl-4 md:pr-3 md:ring-0'
 const rowActive = 'bg-paper font-semibold text-burgundy shadow-soft ring-1 ring-line'
 const rowIdle = 'text-text/85 hover:bg-paper/70 hover:text-burgundy'
 
@@ -37,9 +42,9 @@ export function CategoryNav({ categories, hasOffers = false }: CategoryNavProps)
   const offersActive = activeSlug === OFFERS_SLUG
 
   return (
-    <aside className="shrink-0 md:w-52">
-      <ul className="space-y-1">
-        <li>
+    <nav aria-label={t('categoriesLabel')} className="-mx-4 shrink-0 md:mx-0 md:w-52">
+      <ul className="flex gap-2 overflow-x-auto px-4 pb-1 md:block md:space-y-1 md:overflow-visible md:px-0 md:pb-0">
+        <li className="shrink-0">
           <Link href="/shop" className={`${rowBase} ${!activeSlug ? rowActive : rowIdle}`}>
             {!activeSlug && <ActiveMark />}
             {t('allCategories')}
@@ -51,7 +56,7 @@ export function CategoryNav({ categories, hasOffers = false }: CategoryNavProps)
           /* Offers are a filter across the catalogue, not a product type, so the
              row sits above the categories behind a rule. The gold dot ties it to
              the promo tags on the cards. */
-          <li className="border-b border-line/70 pb-3">
+          <li className="shrink-0 md:border-b md:border-line/70 md:pb-3">
             <Link
               href={`/shop/${OFFERS_SLUG}`}
               className={`${rowBase} ${offersActive ? rowActive : rowIdle}`}
@@ -69,7 +74,7 @@ export function CategoryNav({ categories, hasOffers = false }: CategoryNavProps)
         {categories.map((cat) => {
           const isActive = activeSlug === cat.slug
           return (
-            <li key={cat.id}>
+            <li key={cat.id} className="shrink-0">
               <Link
                 href={`/shop/${cat.slug}`}
                 className={`${rowBase} ${isActive ? rowActive : rowIdle}`}
@@ -82,6 +87,6 @@ export function CategoryNav({ categories, hasOffers = false }: CategoryNavProps)
           )
         })}
       </ul>
-    </aside>
+    </nav>
   )
 }

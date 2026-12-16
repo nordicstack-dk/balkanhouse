@@ -31,7 +31,9 @@
     "paginationLabel": "Pagini",
     "prevPage": "Pagina anterioară",
     "nextPage": "Pagina următoare",
-    "resultsFor": "Rezultate pentru „{query}\""
+    "resultsFor": "Rezultate pentru „{query}\"",
+    "searchLabel": "Caută produse",
+    "categoriesLabel": "Categorii"
   },
   "product": {
     "addToCart": "Adaugă în coș",

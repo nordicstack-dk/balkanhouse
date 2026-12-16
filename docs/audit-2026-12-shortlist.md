@@ -517,7 +517,8 @@ Verdict key: **Confirmed** = the claim holds as written. **Partly confirmed** = 
     - If it reproduces, remove `produs/[slug]/loading.tsx` and move `[locale]/loading.tsx` into a home-only route group (`[locale]/(home)/`), so no Suspense boundary sits above the product page. Then confirm with `next build && next start`.
     - Batch 8a.
 
-- [ ] 33. `/ro/shop` HTML is about 492 KB because cards pass the whole Product doc to `AddToCartButton`; needless `'use client'` on Footer, Hero and FeaturedCategories
+- [x] 33. `/ro/shop` HTML is about 492 KB because cards pass the whole Product doc to `AddToCartButton`; needless `'use client'` on Footer, Hero and FeaturedCategories
+  - **Fixed in batch 8b**, `AddToCartButton` takes a slim `toCartProduct()` snapshot (id, sku, title, price, unit, stock, server-computed `imageUrl`); `CategoryNav`/`ShopHeading` get `{id, slug, name}` only; `'use client'` dropped from Footer, Hero and FeaturedCategories. Size checked with a production build (see the fix report).
   - **Verdict:** Confirmed.
   - **Severity:** Medium (keep).
   - **Evidence:**
@@ -543,8 +544,8 @@ Verdict key: **Confirmed** = the claim holds as written. **Partly confirmed** = 
     - Do not call `getLocale()` in the root layout: that reads headers and makes the ISR pages dynamic.
     - Batch 8a.
 
-- [ ] 35. Contrast failures, image links named only by the stock badge, search input named only by its placeholder, no card headings, no skip link
-  - **Partly fixed in batch 8a**: skip link to `<main id="main">` (translated). Remaining: batch 8b.
+- [x] 35. Contrast failures, image links named only by the stock badge, search input named only by its placeholder, no card headings, no skip link
+  - **Fixed in batches 8a and 8b**, skip link (8a); warning colour `#8a6508` (5.2:1 on paper, 4.7:1 on cream); footer labels use gold-light (5.4:1 on the forest footer); the card image link is `aria-hidden` and out of the tab order since the title link follows; card titles are `<h3>`; the search box has a visually hidden `<label>`.
   - **Verdict:** Confirmed, with corrections.
   - **Severity:** Medium (keep).
   - **Evidence:**
@@ -562,7 +563,8 @@ Verdict key: **Confirmed** = the claim holds as written. **Partly confirmed** = 
     - Add a skip link to `<main id="main">` in batch 8a's layout.
     - Batch 8b; the skip link goes in 8a.
 
-- [ ] 36. At 375 px the header nav scrolls with Contact clipped, and the category list pushes products below the fold
+- [x] 36. At 375 px the header nav scrolls with Contact clipped, and the category list pushes products below the fold
+  - **Fixed in batch 8b**, the mobile header nav wraps instead of scrolling (no clipped link at 375 px); below `md` the category list is one horizontal scrollable chip row in a labelled `<nav>`. Not re-measured in a 375 px browser (a browser visit would fire the analytics beacon into production); checked by markup only.
   - **Verdict:** Partly confirmed.
   - **Severity:** Medium (keep).
   - **Evidence:**

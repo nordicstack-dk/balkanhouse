@@ -1,7 +1,7 @@
 import { Suspense } from 'react'
 import { setRequestLocale } from 'next-intl/server'
 
-import { CategoryNav } from '@/components/shop/CategoryNav'
+import { CategoryNav, type NavCategory } from '@/components/shop/CategoryNav'
 import { SearchBar } from '@/components/shop/SearchBar'
 import { ShopHeading } from '@/components/shop/ShopHeading'
 import {
@@ -13,6 +13,11 @@ import { assertLocale } from '@/i18n/locale-guard'
 import { getActivePromotions, getCategories } from '@/lib/storefront'
 import { getPromotedProducts } from '@/lib/promotions'
 import type { Category } from '@/payload-types'
+
+/** What the client nav and heading need: not the full doc with its media (item 33). */
+function navCategories(categories: Category[]): NavCategory[] {
+  return categories.map((c) => ({ id: c.id, slug: c.slug, name: c.name }))
+}
 
 type Props = {
   children: React.ReactNode
@@ -80,7 +85,7 @@ async function CategoryNavSection({
   hasOffersPromise: Promise<boolean>
 }) {
   const [categories, hasOffers] = await Promise.all([categoriesPromise, hasOffersPromise])
-  return <CategoryNav categories={categories} hasOffers={hasOffers} />
+  return <CategoryNav categories={navCategories(categories)} hasOffers={hasOffers} />
 }
 
 async function ShopHeadingSection({
@@ -89,5 +94,5 @@ async function ShopHeadingSection({
   categoriesPromise: Promise<Category[]>
 }) {
   const categories = await categoriesPromise
-  return <ShopHeading categories={categories} />
+  return <ShopHeading categories={navCategories(categories)} />
 }

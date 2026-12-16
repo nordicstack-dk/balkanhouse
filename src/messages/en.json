@@ -31,7 +31,9 @@
     "paginationLabel": "Pages",
     "prevPage": "Previous page",
     "nextPage": "Next page",
-    "resultsFor": "Results for „{query}\""
+    "resultsFor": "Results for „{query}\"",
+    "searchLabel": "Search products",
+    "categoriesLabel": "Categories"
   },
   "product": {
     "addToCart": "Add to cart",

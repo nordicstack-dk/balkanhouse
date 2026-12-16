@@ -1,5 +1,3 @@
-'use client'
-
 import { useTranslations } from 'next-intl'
 
 import { Link } from '@/i18n/navigation'
@@ -43,7 +41,7 @@ export function Footer({ supportEmail, supportPhone }: FooterProps) {
           <p className="mt-3 max-w-xs text-sm leading-relaxed text-cream/75">{t('tagline')}</p>
         </div>
         <div>
-          <p className="bh-label mb-4 text-gold/85">{t('links')}</p>
+          <p className="bh-label mb-4 text-gold-light">{t('links')}</p>
           <ul className="space-y-2.5 text-sm">
             {navLinks.map((link) => (
               <li key={link.href}>
@@ -58,7 +56,7 @@ export function Footer({ supportEmail, supportPhone }: FooterProps) {
           </ul>
         </div>
         <div>
-          <p className="bh-label mb-4 text-gold/85">{t('support')}</p>
+          <p className="bh-label mb-4 text-gold-light">{t('support')}</p>
           <ul className="space-y-2.5 text-sm">
             <li>
               <span className="text-cream/60">{tContact('email')}: </span>

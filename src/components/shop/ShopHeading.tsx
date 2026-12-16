@@ -3,11 +3,11 @@
 import { useTranslations } from 'next-intl'
 
 import { usePathname } from '@/i18n/navigation'
-import type { Category } from '@/payload-types'
+import type { NavCategory } from '@/components/shop/CategoryNav'
 import { OFFERS_SLUG } from '@/lib/promotions'
 
 type ShopHeadingProps = {
-  categories: Category[]
+  categories: NavCategory[]
 }
 
 /**

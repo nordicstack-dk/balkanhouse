@@ -4,7 +4,7 @@ import { useTranslations } from 'next-intl'
 import { Link } from '@/i18n/navigation'
 import { applyPromo, formatPriceDkk, productSlug } from '@/lib/pricing'
 import type { Product } from '@/payload-types'
-import { getProductImageAlt, getProductImageUrl } from '@/lib/product-utils'
+import { getProductImageAlt, getProductImageUrl, toCartProduct } from '@/lib/product-utils'
 import { WovenMark } from '@/components/ui/WovenMark'
 import { LinkPendingEdge } from '@/components/ui/LinkPending'
 
@@ -29,7 +29,15 @@ export function ProductCard({ product, promoPercent }: ProductCardProps) {
 
   return (
     <article className="group rounded-core relative flex h-full flex-col overflow-hidden bg-paper shadow-soft ring-1 ring-line/60 transition-all duration-500 ease-glide hover:-translate-y-1 hover:shadow-lift hover:ring-gold/40">
-      <Link href={`/produs/${productSlug(product.sku)}`} className="block">
+      {/* The title link below names the product; this image link repeats it,
+          so it is taken out of the tab order and the accessibility tree
+          instead of being announced by its stock badge (audit item 35). */}
+      <Link
+        href={`/produs/${productSlug(product.sku)}`}
+        className="block"
+        tabIndex={-1}
+        aria-hidden
+      >
         <div className="relative aspect-square overflow-hidden bg-paper-sunk">
           {imageUrl ? (
             <Image
@@ -63,12 +71,14 @@ export function ProductCard({ product, promoPercent }: ProductCardProps) {
         <LinkPendingEdge />
       </Link>
       <div className="flex flex-1 flex-col gap-2 px-4 pb-4 pt-3.5">
-        <Link
-          href={`/produs/${productSlug(product.sku)}`}
-          className="line-clamp-2 font-semibold leading-snug text-text transition-colors duration-300 hover:text-burgundy"
-        >
-          {product.title}
-        </Link>
+        <h3 className="font-sans text-base font-semibold leading-snug tracking-normal">
+          <Link
+            href={`/produs/${productSlug(product.sku)}`}
+            className="line-clamp-2 text-text transition-colors duration-300 hover:text-burgundy"
+          >
+            {product.title}
+          </Link>
+        </h3>
         {/* The struck price always takes its own line. Inline, it wrapped only on
             the cards whose numbers happened to be wide, so price rows stopped
             lining up across a grid row. */}
@@ -88,7 +98,11 @@ export function ProductCard({ product, promoPercent }: ProductCardProps) {
                 </span>
               )}
             </span>
-            <AddToCartButton product={product} promoPercent={promoPercent} variant="icon" />
+            <AddToCartButton
+              product={toCartProduct(product)}
+              promoPercent={promoPercent}
+              variant="icon"
+            />
           </div>
         </div>
       </div>

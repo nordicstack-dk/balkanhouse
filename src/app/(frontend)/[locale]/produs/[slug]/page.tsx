@@ -21,7 +21,7 @@ import {
   getRelatedProductsByKeyword,
 } from '@/lib/storefront'
 import { getPromoPercentForProduct } from '@/lib/promotions'
-import { getProductImageAlt, getProductImageUrl } from '@/lib/product-utils'
+import { getProductImageAlt, getProductImageUrl, toCartProduct } from '@/lib/product-utils'
 import { localeAlternates, localeUrl } from '@/lib/seo'
 import { STOCK_STATUS } from '@/lib/contracts'
 
@@ -163,7 +163,7 @@ export default async function ProductPage({ params }: Props) {
             />
           </div>
 
-          <AddToCartButton product={product} promoPercent={promoPercent} />
+          <AddToCartButton product={toCartProduct(product)} promoPercent={promoPercent} />
 
           {product.countryOfOrigin && (
             <p className="text-sm text-text-muted">

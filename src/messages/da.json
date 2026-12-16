@@ -31,7 +31,9 @@
     "paginationLabel": "Sider",
     "prevPage": "Forrige side",
     "nextPage": "Næste side",
-    "resultsFor": "Resultater for „{query}\""
+    "resultsFor": "Resultater for „{query}\"",
+    "searchLabel": "Søg efter produkter",
+    "categoriesLabel": "Kategorier"
   },
   "product": {
     "addToCart": "Tilføj til kurv",

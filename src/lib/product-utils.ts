@@ -68,3 +68,25 @@ export function getCategoryImageUrl(category: Category): string | null {
   if (!image || typeof image === 'number') return null
   return getMediaImageUrl(image)
 }
+
+/**
+ * The few product fields the add-to-cart button needs, computed on the server
+ * (audit item 33). Passing the whole Product doc serialised every card's full
+ * document (descriptions, media, category) into the page's client payload, and
+ * the image URL is resolved here so the client never reads BLOB_ACCESS.
+ */
+export type CartProductSnapshot = Pick<Product, 'id' | 'sku' | 'title' | 'priceDkk' | 'unit' | 'stockStatus'> & {
+  imageUrl: string | null
+}
+
+export function toCartProduct(product: ProductWithImages): CartProductSnapshot {
+  return {
+    id: product.id,
+    sku: product.sku,
+    title: product.title,
+    priceDkk: product.priceDkk,
+    unit: product.unit,
+    stockStatus: product.stockStatus,
+    imageUrl: getProductImageUrl(product),
+  }
+}

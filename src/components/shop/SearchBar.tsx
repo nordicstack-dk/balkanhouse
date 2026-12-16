@@ -38,7 +38,12 @@ export function SearchBar() {
             <path d="M16.5 16.5 L21 21" />
           </svg>
         </span>
+        {/* A real label, not only the placeholder (audit item 35). */}
+        <label htmlFor="shop-search" className="sr-only">
+          {t('searchLabel')}
+        </label>
         <input
+          id="shop-search"
           key={q}
           type="search"
           name="q"
