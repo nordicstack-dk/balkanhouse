@@ -11,6 +11,7 @@ import { SHIPPING_METHOD, type ShippingMethod } from '@/lib/contracts'
 import { applyPromo, formatPriceDkk, fromOre, toOre } from '@/lib/pricing'
 import { cartSubtotal } from '@/lib/cart'
 import { deliveryCostDkk } from '@/lib/business-info'
+import { CHECKOUT_LIMITS, NAME_MAX_LENGTH } from '@/lib/orders/checkout-input'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { Spinner } from '@/components/ui/Spinner'
 import { WovenMark } from '@/components/ui/WovenMark'
@@ -175,6 +176,10 @@ export function CheckoutForm({
         invalid_email: t('errors.invalid_email'),
         privacy_consent_required: t('errors.privacy_consent_required'),
         invalid_input: t('errors.invalid_input'),
+        invalid_name: t('errors.invalid_name'),
+        invalid_address: t('errors.invalid_address'),
+        invalid_postal_code: t('errors.invalid_postal_code'),
+        invalid_notes: t('errors.invalid_notes'),
         unavailable_products: t('errors.unavailable_products'),
         server_error: t('errors.server_error'),
       }
@@ -214,6 +219,7 @@ export function CheckoutForm({
               type="text"
               required
               autoComplete="given-name"
+              maxLength={NAME_MAX_LENGTH}
               value={firstName}
               onChange={(e) => setFirstName(e.target.value)}
               className={inputClassName}
@@ -229,6 +235,7 @@ export function CheckoutForm({
               type="text"
               required
               autoComplete="family-name"
+              maxLength={NAME_MAX_LENGTH}
               value={lastName}
               onChange={(e) => setLastName(e.target.value)}
               className={inputClassName}
@@ -339,6 +346,7 @@ export function CheckoutForm({
                 type="text"
                 required
                 autoComplete="street-address"
+                maxLength={CHECKOUT_LIMITS.maxAddressLength}
                 value={street}
                 onChange={(e) => setStreet(e.target.value)}
                 className={inputClassName}
@@ -355,6 +363,7 @@ export function CheckoutForm({
                   type="text"
                   required
                   autoComplete="address-level2"
+                  maxLength={CHECKOUT_LIMITS.maxCityLength}
                   value={city}
                   onChange={(e) => setCity(e.target.value)}
                   className={inputClassName}
@@ -370,6 +379,8 @@ export function CheckoutForm({
                   type="text"
                   required
                   autoComplete="postal-code"
+                  inputMode="numeric"
+                  maxLength={7}
                   value={postalCode}
                   onChange={(e) => setPostalCode(e.target.value)}
                   className={inputClassName}
@@ -389,6 +400,7 @@ export function CheckoutForm({
                 id="pickupNotes"
                 name="pickupNotes"
                 rows={3}
+                maxLength={CHECKOUT_LIMITS.maxNotesLength}
                 value={pickupNotes}
                 onChange={(e) => setPickupNotes(e.target.value)}
                 placeholder={t('pickupNotesPlaceholder')}

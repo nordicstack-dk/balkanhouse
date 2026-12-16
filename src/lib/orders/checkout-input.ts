@@ -14,9 +14,96 @@ export const CHECKOUT_LIMITS = {
   maxNameLength: 100,
   maxEmailLength: 254,
   maxPhoneLength: 40,
-  maxAddressLength: 500,
+  maxAddressLength: 200,
+  maxCityLength: 60,
   maxNotesLength: 500,
 } as const
+
+/*
+ * Content rules (security review INPUT-1). Names, the address and the notes
+ * end up in emails sent from the shop's own domain to whatever address was
+ * typed, and mail clients auto-link URLs and phone numbers. So these fields
+ * reject links, email addresses, phone-number runs, line breaks and invisible
+ * control/bidi characters, while accepting real Romanian and Danish input
+ * such as "Ana-Maria O'Neil", "Ștefan", "Søren", "Str. Mihai Eminescu 12,
+ * ap. 3" and "Østerbrogade 1, 2. th.".
+ */
+
+/** Control characters (incl. CR/LF/tab), zero-width and bidi formatting characters. */
+const CONTROL_CHARS = /[\p{Cc}\p{Cf}\u2028\u2029]/u
+/** Same, but allowing line feed and tab: notes come from a textarea. */
+const CONTROL_CHARS_EXCEPT_NEWLINE = /[\p{Cf}\u2028\u2029\u0000-\u0008\u000B-\u001F\u007F-\u009F]/u
+
+/**
+ * Link-looking text: a scheme (`https://`, `mailto:`-style `x://`), `www.`, a
+ * bare `http`/`https` word, or `label.tld` for TLDs that phishing commonly
+ * uses. `Str.Mihai` or `Gl.Kongevej` (no space after the dot) are not caught,
+ * because their second part is not in the TLD list.
+ */
+const URL_LIKE = new RegExp(
+  [
+    '[a-z][a-z0-9+.-]*:\\/\\/',
+    '(?<![\\p{L}\\p{N}])www\\d?\\.',
+    '(?<![\\p{L}\\p{N}])https?(?![\\p{L}\\p{N}])',
+    '[\\p{L}\\p{N}-]\\.(?:com|net|org|dk|ro|eu|io|xyz|app|link|ly|info|biz|shop|online|site|top|click|live|pay|cc|tk|ru)(?![\\p{L}\\p{N}])',
+  ].join('|'),
+  'iu',
+)
+
+/** Eight or more digits in a row, optionally split by single spaces, dots, dashes or brackets. */
+const PHONE_RUN = /(?:\d[\s().-]?){8,}/u
+
+/** Letters (any script, with combining marks), spaces, hyphen, apostrophes and dot. */
+const NAME_CHARS = /^[\p{L}\p{M}][\p{L}\p{M} .'’-]*$/u
+/** Street: letters, digits, spaces and the punctuation real addresses use. */
+const STREET_CHARS = /^[\p{L}\p{M}\p{N} .,'’()/#&-]+$/u
+/** City: letters, digits (e.g. "2100 København Ø"), spaces, hyphen, apostrophes, dot, comma. */
+const CITY_CHARS = /^[\p{L}\p{M}\p{N} .,'’()-]+$/u
+/** Danish postcode, the only delivery country (create-order.ts DELIVERY_COUNTRY). */
+const DK_POSTCODE = /^\d{4}$/
+/** Longest first or last name accepted (the hard size cap is maxNameLength). */
+export const NAME_MAX_LENGTH = 50
+
+function isLinkFree(value: string): boolean {
+  return !URL_LIKE.test(value) && !value.includes('@')
+}
+
+export function isValidPersonName(value: string): boolean {
+  return (
+    Array.from(value).length <= NAME_MAX_LENGTH &&
+    !CONTROL_CHARS.test(value) &&
+    NAME_CHARS.test(value) &&
+    isLinkFree(value)
+  )
+}
+
+export function isValidStreet(value: string): boolean {
+  return (
+    !CONTROL_CHARS.test(value) &&
+    STREET_CHARS.test(value) &&
+    isLinkFree(value) &&
+    !PHONE_RUN.test(value)
+  )
+}
+
+export function isValidCity(value: string): boolean {
+  return (
+    !CONTROL_CHARS.test(value) &&
+    CITY_CHARS.test(value) &&
+    isLinkFree(value) &&
+    !PHONE_RUN.test(value)
+  )
+}
+
+/** "2100", "DK-2100" and "DK 2100" → "2100"; anything else → null. */
+export function normalizeDanishPostcode(value: string): string | null {
+  const stripped = value.replace(/^dk[\s-]?/i, '')
+  return DK_POSTCODE.test(stripped) ? stripped : null
+}
+
+export function isValidNotes(value: string): boolean {
+  return !CONTROL_CHARS_EXCEPT_NEWLINE.test(value) && !URL_LIKE.test(value)
+}
 
 export type ValidCheckoutInput = {
   firstName: string
@@ -39,6 +126,10 @@ export type CheckoutInputError =
   | 'missing_address'
   | 'invalid_email'
   | 'privacy_consent_required'
+  | 'invalid_name'
+  | 'invalid_address'
+  | 'invalid_postal_code'
+  | 'invalid_notes'
 
 type Result = { ok: true; value: ValidCheckoutInput } | { ok: false; error: CheckoutInputError }
 
@@ -46,11 +137,14 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-/** undefined → '', string → trimmed, anything else → null (invalid). */
+/**
+ * undefined → '', string → trimmed and NFC-normalised (so a decomposed "ș"
+ * from some keyboards is stored like a typed one), anything else → null.
+ */
 function readString(value: unknown, max: number): string | null {
   if (value === undefined || value === null) return ''
   if (typeof value !== 'string') return null
-  const trimmed = value.trim()
+  const trimmed = value.normalize('NFC').replace(/\r\n?/g, '\n').trim()
   return trimmed.length > max ? null : trimmed
 }
 
@@ -98,6 +192,9 @@ export function validateCheckoutInput(customer: unknown, items: unknown): Result
     return { ok: false, error: 'invalid_input' }
   }
   if (!firstName || !lastName || !email || !phone) return { ok: false, error: 'missing_fields' }
+  if (!isValidPersonName(firstName) || !isValidPersonName(lastName)) {
+    return { ok: false, error: 'invalid_name' }
+  }
 
   if (customer.privacyConsent !== true) return { ok: false, error: 'privacy_consent_required' }
 
@@ -119,13 +216,22 @@ export function validateCheckoutInput(customer: unknown, items: unknown): Result
     }
     const source = (raw ?? {}) as Record<string, unknown>
     const street = readString(source.street, CHECKOUT_LIMITS.maxAddressLength)
-    const city = readString(source.city, CHECKOUT_LIMITS.maxNameLength)
-    const postalCode = readString(source.postalCode, CHECKOUT_LIMITS.maxNameLength)
-    if (street === null || city === null || postalCode === null) {
+    const city = readString(source.city, CHECKOUT_LIMITS.maxCityLength)
+    const rawPostalCode = readString(source.postalCode, CHECKOUT_LIMITS.maxNameLength)
+    if (street === null || city === null || rawPostalCode === null) {
       return { ok: false, error: 'invalid_input' }
     }
-    if (!street || !city || !postalCode) return { ok: false, error: 'missing_address' }
+    if (!street || !city || !rawPostalCode) return { ok: false, error: 'missing_address' }
+    if (!isValidStreet(street) || !isValidCity(city)) return { ok: false, error: 'invalid_address' }
+    // Delivery is Denmark only (create-order.ts DELIVERY_COUNTRY = 'DK').
+    const postalCode = normalizeDanishPostcode(rawPostalCode)
+    if (!postalCode) return { ok: false, error: 'invalid_postal_code' }
     address = { street, city, postalCode }
+  }
+
+  // Notes are only kept on pickup orders; a delivery order drops them unread.
+  if (shippingMethod === SHIPPING_METHOD.PICKUP && pickupNotes && !isValidNotes(pickupNotes)) {
+    return { ok: false, error: 'invalid_notes' }
   }
 
   return {

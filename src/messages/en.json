@@ -120,7 +120,11 @@
       "privacy_consent_required": "Please accept the privacy consent to place your order.",
       "unavailable_products": "Some products in your cart are no longer available. Please update your cart and try again.",
       "server_error": "Something went wrong. Please try again.",
-      "invalid_input": "Some details in the form are not valid (for example quantities that are too large or text that is too long). Please check and try again."
+      "invalid_input": "Some details in the form are not valid (for example quantities that are too large or text that is too long). Please check and try again.",
+      "invalid_name": "Please enter your first and last name using letters only (hyphens, apostrophes and spaces are fine). Links, email addresses and numbers are not allowed.",
+      "invalid_address": "Please check the delivery address: use only the street, house number, floor and city. Links, email addresses, phone numbers and line breaks are not allowed.",
+      "invalid_postal_code": "Please enter a valid Danish postcode (4 digits, e.g. 2100). We only deliver within Denmark.",
+      "invalid_notes": "Please remove links from the message for the pickup."
     },
     "orderNotFoundTitle": "Order not found",
     "orderNotFoundMessage": "We could not find an order with this number. Check the link in your email or contact us.",
