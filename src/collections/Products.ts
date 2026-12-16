@@ -14,6 +14,10 @@ import {
 import { formatProductAdminLabel, resolveLocalizedString } from '@/lib/products/admin-label'
 import { revalidateStorefrontTags } from '@/lib/revalidate-storefront'
 import { hasAtMostTwoDecimals } from '@/lib/pricing'
+import {
+  ensureRomanianTitleOnDefaultLocaleWrite,
+  repairRomanianTitleAfterOtherLocaleWrite,
+} from '@/lib/products/romanian-title'
 
 /** 12.340000001 → 12.34; anything with a real third decimal is left for validate. */
 function roundFloatNoiseToOre(value: unknown): unknown {
@@ -56,7 +60,21 @@ export const Products: CollectionConfig = {
     // Promotions cache also embeds product docs (depth 2), so invalidate both.
     // A bulk import sets skipStorefrontRevalidate and revalidates once at the
     // end, rather than paying for it on every one of ~2400 writes.
+    beforeValidate: [
+      // Never save a product without a Romanian (default-locale) title (item 23).
+      ({ data, originalDoc, operation, req }) =>
+        ensureRomanianTitleOnDefaultLocaleWrite({
+          data,
+          originalDoc,
+          operation: operation === 'create' ? 'create' : 'update',
+          req,
+        }),
+    ],
     afterChange: [
+      // A product saved under en/da gets its title copied into Romanian (item 23).
+      async ({ doc, req }) => {
+        await repairRomanianTitleAfterOtherLocaleWrite({ doc, req })
+      },
       ({ req }) => {
         if (req.context?.skipStorefrontRevalidate) return
         revalidateStorefrontTags('products', 'promotions')

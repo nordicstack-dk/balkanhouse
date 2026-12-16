@@ -380,7 +380,7 @@ Verdict key: **Confirmed** = the claim holds as written. **Partly confirmed** = 
     - Batch 6.
 
 - [x] 23. A product saved under the `en` admin locale breaks later default-locale writes and the import, with a 500 and no row number
-  - **Fixed in batch 6**, each row is written in its own try/catch; failures come back as `{row, sku, error}` with HTTP 422 while the rest of the chunk is written, and the panel lists them; a missing Romanian title is repaired from the other locales on update; file-level errors (bad cell, duplicate SKU) answer 422 with the row number instead of 500. The optional `beforeValidate` ro-title check on Products was not added.
+  - **Fixed in batch 6**, each row is written in its own try/catch; failures come back as `{row, sku, error}` with HTTP 422 while the rest of the chunk is written, and the panel lists them; a missing Romanian title is repaired from the other locales on update; file-level errors (bad cell, duplicate SKU) answer 422 with the row number instead of 500. Batch 10a added the Products hooks: a Romanian write without a stored Romanian title is repaired from en/da, an explicitly blanked one is refused with a clear message, and an en/da save copies its title into Romanian when Romanian is missing.
   - **Verdict:** Confirmed.
   - **Severity:** Medium (keep).
   - **Evidence:**
@@ -506,7 +506,7 @@ Verdict key: **Confirmed** = the claim holds as written. **Partly confirmed** = 
     - Batch 8a.
 
 - [x] 32. Unknown product URLs return HTTP 200 with a client-side 404
-  - **Fixed in batch 8a** (reproduced and re-checked on the dev server only): `produs/[slug]/loading.tsx` removed and the home `loading.tsx` moved into `[locale]/(home)/`, so no Suspense boundary sits above the product page; `/ro/produs/DOES-NOT-EXIST-XYZ` now answers 404 in dev. Production still to be confirmed with `curl` after deploy. Unknown **category** URLs still answer 200 (the shop layout has its own `loading.tsx`); not in this item.
+  - **Fixed in batch 8a** (reproduced and re-checked on the dev server only): `produs/[slug]/loading.tsx` removed and the home `loading.tsx` moved into `[locale]/(home)/`, so no Suspense boundary sits above the product page; `/ro/produs/DOES-NOT-EXIST-XYZ` now answers 404 in dev. Production still to be confirmed with `curl` after deploy. Batch 10a: unknown **category** URLs fixed the same way (`/shop` page and its loading moved into `shop/(all)/`, the category `loading.tsx` removed); checked with `next start`: 404 with `noindex`, real categories 200.
   - **Verdict:** Partly confirmed. Reproduced on the dev server; the production behaviour is unverified and the proposed fix is incomplete.
   - **Severity:** Medium → **Low/Medium**.
   - **Evidence:**
