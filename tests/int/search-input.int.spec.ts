@@ -81,8 +81,11 @@ describe('normalizePageParam', () => {
 })
 
 describe('searchTokens', () => {
-  it('de-duplicates, drops one-letter tokens next to longer ones, caps at 6', () => {
-    expect(searchTokens('cozonac cozonac a')).toEqual(['cozonac'])
+  it('de-duplicates and caps at 6, keeping one-character tokens (REV-7)', () => {
+    expect(searchTokens('cozonac cozonac a')).toEqual(['cozonac', 'a'])
+    expect(searchTokens('vitamin c')).toEqual(['vitamin', 'c'])
+    expect(searchTokens('ulei 1 l')).toEqual(['ulei', '1', 'l'])
+    expect(searchTokens('a a a b')).toEqual(['a', 'b'])
     expect(searchTokens('a b')).toEqual(['a', 'b'])
     expect(searchTokens('aa bb cc dd ee ff gg hh')).toEqual(['aa', 'bb', 'cc', 'dd', 'ee', 'ff'])
   })
@@ -90,6 +93,8 @@ describe('searchTokens', () => {
   it('keeps the in-memory fallback consistent', () => {
     expect(matchesSearch('Cozonac cu nucă', 'cozonac a')).toBe(true)
     expect(matchesSearch('Cozonac cu nucă', 'nuca')).toBe(true)
+    expect(matchesSearch('Ulei de floarea-soarelui 1 l', 'ulei 1 l')).toBe(true)
+    expect(matchesSearch('Vitamina D3', 'vitamin c')).toBe(false)
   })
 })
 

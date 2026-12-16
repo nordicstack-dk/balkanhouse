@@ -65,13 +65,12 @@ export function normalizePageParam(value: unknown): number {
 }
 
 /**
- * Tokens of an already normalized query, as searched: duplicates removed,
- * one-letter tokens dropped when longer ones exist, at most maxTokens kept.
+ * Tokens of an already normalized query, as searched: duplicates removed and
+ * at most maxTokens kept. One-character tokens stay ("vitamin c", "ulei 1 l").
  */
 export function searchTokens(normalizedQuery: string): string[] {
   const unique = [...new Set(normalizedQuery.split(/\s+/).filter(Boolean))]
-  const longer = unique.filter((token) => Array.from(token).length > 1)
-  return (longer.length ? longer : unique).slice(0, SEARCH_LIMITS.maxTokens)
+  return unique.slice(0, SEARCH_LIMITS.maxTokens)
 }
 
 /** Every whitespace-separated token of the query must appear in the text. */
