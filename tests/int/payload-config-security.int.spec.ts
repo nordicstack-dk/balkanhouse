@@ -2,7 +2,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
   PAYLOAD_SECRET_PLACEHOLDER,
+  checkPayloadSecretForDeploy,
   checkProductionEnv,
+  payloadSecretProblem,
   resolveCsrfOrigins,
   resolvePayloadServerUrl,
   wwwTwin,
@@ -82,6 +84,38 @@ describe('resolveCsrfOrigins', () => {
         'https://shop-git-feature.vercel.app',
       ]),
     )
+  })
+})
+
+describe('deploy-time PAYLOAD_SECRET check (REV-2)', () => {
+  const strong = 'x9Qe7Lr2Vb5Nm8Kc1Zt4Hy6Wd3Fs0Gp-Ja_Ub7Ro2Ei5Tl'
+
+  it('payloadSecretProblem: short, empty and placeholder are refused, without echoing the value', () => {
+    expect(payloadSecretProblem('short-secret-value')).toMatch(/shorter than 32/)
+    expect(payloadSecretProblem('short-secret-value')).not.toContain('short-secret-value')
+    expect(payloadSecretProblem(undefined)).toMatch(/shorter than 32/)
+    expect(payloadSecretProblem(PAYLOAD_SECRET_PLACEHOLDER)).toMatch(/placeholder/)
+    expect(payloadSecretProblem(strong)).toBeNull()
+  })
+
+  it('is enforced on Vercel builds (no NODE_ENV) and with NODE_ENV=production', () => {
+    clearVercel()
+    vi.stubEnv('NODE_ENV', '')
+    vi.stubEnv('VERCEL', '1')
+    vi.stubEnv('PAYLOAD_SECRET', 'too-short')
+    expect(() => checkPayloadSecretForDeploy()).toThrow(/PAYLOAD_SECRET/)
+    vi.stubEnv('VERCEL', '')
+    vi.stubEnv('NODE_ENV', 'production')
+    expect(() => checkPayloadSecretForDeploy()).toThrow(/PAYLOAD_SECRET/)
+    vi.stubEnv('PAYLOAD_SECRET', strong)
+    expect(() => checkPayloadSecretForDeploy()).not.toThrow()
+  })
+
+  it('does not affect a local db:check against a dev database', () => {
+    clearVercel()
+    vi.stubEnv('NODE_ENV', 'development')
+    vi.stubEnv('PAYLOAD_SECRET', 'dev')
+    expect(() => checkPayloadSecretForDeploy()).not.toThrow()
   })
 })
 

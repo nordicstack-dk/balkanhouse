@@ -60,15 +60,52 @@ function resolveDatabaseUrl(): string {
  *
  * PAYLOAD_SECRET (audit SUPPLY-10) signs the admin session JWTs: in production
  * it must be at least 32 characters and not the .env.example placeholder, or
- * the server refuses to start. The secret checks are skipped while `next build`
+ * the server refuses to start. The runtime check is skipped while `next build`
  * evaluates the config (NODE_ENV=production there too, but nothing is served
- * and CI/local builds may not have runtime secrets); they run at server start.
+ * and CI/local builds may not have runtime secrets). The deploy-time check is
+ * scripts/db-check.ts, which runs in the Vercel buildCommand before the build
+ * and calls checkPayloadSecretForDeploy(): a bad secret fails the build and the
+ * previous deployment stays live (review REV-2). Both use payloadSecretProblem.
  * CRON_SECRET and the webhook secrets only warn: their routes already fail
  * closed (503/401), and taking the whole shop down because the cron or a
  * webhook is unconfigured would cost more than it protects.
  */
 export const PAYLOAD_SECRET_PLACEHOLDER = 'your-payload-secret-min-32-chars'
 export const MIN_PAYLOAD_SECRET_LENGTH = 32
+
+/** Why this PAYLOAD_SECRET is unacceptable for a deployment, or null. Never echoes the value. */
+export function payloadSecretProblem(secret: string | undefined): string | null {
+  const value = (secret ?? '').trim()
+  if (value === PAYLOAD_SECRET_PLACEHOLDER) {
+    return 'PAYLOAD_SECRET is the .env.example placeholder.'
+  }
+  if (value.length < MIN_PAYLOAD_SECRET_LENGTH) {
+    return `PAYLOAD_SECRET is shorter than ${MIN_PAYLOAD_SECRET_LENGTH} characters.`
+  }
+  return null
+}
+
+function assertPayloadSecret(): void {
+  const problem = payloadSecretProblem(process.env.PAYLOAD_SECRET)
+  if (problem) {
+    throw new Error(
+      `[config] ${problem} It must be a random value of at least ${MIN_PAYLOAD_SECRET_LENGTH} characters ` +
+        '(not the .env.example placeholder). It signs admin sessions; generate one with ' +
+        '`openssl rand -base64 48` and set it in the deployment environment.',
+    )
+  }
+}
+
+/**
+ * Deploy-time PAYLOAD_SECRET check for scripts/db-check.ts (review REV-2).
+ * Enforced on Vercel (production and preview builds: both run with
+ * NODE_ENV=production at runtime, where a bad secret would take every page
+ * down) and whenever NODE_ENV=production; a local `pnpm db:check` against a
+ * dev database is not affected.
+ */
+export function checkPayloadSecretForDeploy(): void {
+  if (process.env.VERCEL || process.env.NODE_ENV === 'production') assertPayloadSecret()
+}
 
 export function checkProductionEnv(): void {
   if (process.env.VERCEL === '1' && !process.env.BLOB_READ_WRITE_TOKEN) {
@@ -77,14 +114,7 @@ export function checkProductionEnv(): void {
     )
   }
   if (process.env.NODE_ENV === 'production' && process.env.NEXT_PHASE !== 'phase-production-build') {
-    const secret = process.env.PAYLOAD_SECRET ?? ''
-    if (secret.trim().length < MIN_PAYLOAD_SECRET_LENGTH || secret.trim() === PAYLOAD_SECRET_PLACEHOLDER) {
-      throw new Error(
-        `[config] PAYLOAD_SECRET must be a random value of at least ${MIN_PAYLOAD_SECRET_LENGTH} characters ` +
-          '(not the .env.example placeholder). It signs admin sessions; generate one with ' +
-          '`openssl rand -base64 48` and set it in the production environment.',
-      )
-    }
+    assertPayloadSecret()
     for (const name of ['CRON_SECRET', 'FLATPAY_WEBHOOK_SECRET', 'RESEND_WEBHOOK_SECRET']) {
       if (!process.env[name]?.trim()) {
         console.warn(`[config] ${name} is not set; the route that needs it will refuse every request.`)
