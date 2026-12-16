@@ -1,6 +1,6 @@
 'use client'
 
-import { Button, toast, useDocumentInfo } from '@payloadcms/ui'
+import { Button, toast, useDocumentInfo, useForm } from '@payloadcms/ui'
 import React, { useCallback, useState } from 'react'
 
 import { ORDER_STATUS } from '@/lib/contracts'
@@ -21,6 +21,9 @@ function appendRefundNote(existingNotes: unknown, refundReference: string): stri
 
 export function CancelPaidOrderButton() {
   const { id, data, setData } = useDocumentInfo()
+  // Reset the form to the server's copy after an action, so a later Save does
+  // not submit stale values (audit item 25).
+  const { reset } = useForm()
   const [loading, setLoading] = useState(false)
   const [refundReference, setRefundReference] = useState('')
 
@@ -68,6 +71,7 @@ export function CancelPaidOrderButton() {
 
       if (body.doc) {
         setData(body.doc)
+        await reset(body.doc)
       }
 
       setRefundReference('')
@@ -77,7 +81,7 @@ export function CancelPaidOrderButton() {
     } finally {
       setLoading(false)
     }
-  }, [canCancel, data?.notes, id, loading, refundReference, setData])
+  }, [canCancel, data?.notes, id, loading, refundReference, reset, setData])
 
   if (!id || !canCancel) {
     return null

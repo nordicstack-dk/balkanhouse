@@ -1,4 +1,3 @@
-import type { FieldAccess } from 'payload'
 import { ValidationError } from 'payload'
 
 import { ORDER_STATUS, type OrderStatus } from '@/lib/contracts'
@@ -41,8 +40,24 @@ export function isOrderFinanciallyLocked(status: OrderStatus | null | undefined)
   )
 }
 
-export function canUpdateOrderFinancialFields(doc?: Pick<Order, 'status'> | null): boolean {
-  return !isOrderFinanciallyLocked(doc?.status)
+/**
+ * Whether an order's financial fields are frozen: after payment, shipping or
+ * cancellation, and also while a payment link is live (awaiting_payment with a
+ * gateway session), because the amount was fixed at Frisbii when the link was
+ * created (audit item 3). The operator uses "Cancel payment link" first.
+ */
+export function isOrderFinanciallyLockedDoc(
+  doc?: Pick<Order, 'status' | 'paymentReference'> | null,
+): boolean {
+  if (!doc) return false
+  if (isOrderFinanciallyLocked(doc.status)) return true
+  return doc.status === ORDER_STATUS.AWAITING_PAYMENT && Boolean(doc.paymentReference?.trim())
+}
+
+export function canUpdateOrderFinancialFields(
+  doc?: Pick<Order, 'status' | 'paymentReference'> | null,
+): boolean {
+  return !isOrderFinanciallyLockedDoc(doc)
 }
 
 export function isOrderCancellationTransition(
@@ -56,10 +71,6 @@ export function isOrderCancellationTransition(
       originalDoc.status as (typeof CANCELLABLE_ORDER_STATUSES)[number],
     )
   )
-}
-
-export const orderFinancialFieldAccess: { update: FieldAccess<Order> } = {
-  update: ({ doc }) => canUpdateOrderFinancialFields(doc),
 }
 
 function normalizeProductId(product: OrderLineItem['product']): number | null {
@@ -153,7 +164,7 @@ export function assertOrderFinancialFieldsUnchanged(
   data: Partial<Order> | undefined,
   originalDoc: Order | undefined,
 ): void {
-  if (!data || !originalDoc || !isOrderFinanciallyLocked(originalDoc.status)) {
+  if (!data || !originalDoc || !isOrderFinanciallyLockedDoc(originalDoc)) {
     return
   }
 
@@ -167,7 +178,9 @@ export function assertOrderFinancialFieldsUnchanged(
     errors: changedFields.map((path) => ({
       path,
       message:
-        'Financial fields cannot be changed after the order has been paid, shipped, or cancelled.',
+        originalDoc.status === ORDER_STATUS.AWAITING_PAYMENT
+          ? 'Financial fields are locked while a payment link is live. Use "Cancel payment link" first, then edit and send a new link.'
+          : 'Financial fields cannot be changed after the order has been paid, shipped, or cancelled.',
     })),
   })
 }

@@ -17,8 +17,10 @@ import { orderHasAdminAdjustments, syncAdminAdjustments } from '@/lib/orders/adm
 import {
   assertOrderFinancialFieldsUnchanged,
   canUpdateOrderFinancialFields,
-  orderFinancialFieldAccess,
 } from '@/lib/orders/order-financial-lock'
+import { assertOrderStatusTransition } from '@/lib/orders/order-transitions'
+import { releaseGatewaySessionAfterManualPaid } from '@/lib/orders/manual-paid'
+import type { OrderStatus } from '@/lib/contracts'
 import { syncOrderTotalsData } from '@/lib/orders/order-totals'
 import { runAfterResponse } from '@/lib/after-response'
 import { sendPaymentLinkHandler } from '@/collections/endpoints/send-payment-link'
@@ -94,7 +96,7 @@ export const Orders: CollectionConfig = {
       admin: {
         position: 'sidebar',
         description:
-          'Paid or shipped orders can be set to Cancelled after you issue a manual refund in Frisbii (Payment tab → Cancel order, or change status here and save).',
+          'Allowed changes: awaiting confirmation → cancelled; awaiting payment → paid (paid by other means); paid → shipped or cancelled; shipped → cancelled. Sending or cancelling a payment link moves between awaiting confirmation and awaiting payment. Cancel paid or shipped orders only after refunding in Frisbii.',
       },
     },
     {
@@ -147,13 +149,11 @@ export const Orders: CollectionConfig = {
               type: 'array',
               required: true,
               minRows: 1,
-              access: orderFinancialFieldAccess,
               fields: [
                 {
                   name: 'product',
                   type: 'relationship',
                   relationTo: 'products',
-                  access: orderFinancialFieldAccess,
                   admin: {
                     description: 'Reference only — prices are snapshotted below',
                     components: {
@@ -165,27 +165,23 @@ export const Orders: CollectionConfig = {
                   name: 'sku',
                   type: 'text',
                   required: true,
-                  access: orderFinancialFieldAccess,
                 },
                 {
                   name: 'productName',
                   type: 'text',
                   required: true,
-                  access: orderFinancialFieldAccess,
                 },
                 {
                   name: 'unit',
                   type: 'select',
                   required: true,
                   options: UNIT_OPTIONS,
-                  access: orderFinancialFieldAccess,
                 },
                 {
                   name: 'unitPriceDkk',
                   type: 'number',
                   required: true,
                   min: 0,
-                  access: orderFinancialFieldAccess,
                   admin: {
                     components: {
                       Field: '@/components/admin/order-line-item-fields/OrderLineItemFields#OrderLineUnitPriceField',
@@ -197,7 +193,6 @@ export const Orders: CollectionConfig = {
                   type: 'number',
                   required: true,
                   min: 1,
-                  access: orderFinancialFieldAccess,
                   admin: {
                     components: {
                       Field: '@/components/admin/order-line-item-fields/OrderLineItemFields#OrderLineQuantityField',
@@ -209,7 +204,6 @@ export const Orders: CollectionConfig = {
                   type: 'number',
                   required: true,
                   min: 0,
-                  access: orderFinancialFieldAccess,
                   admin: {
                     description: 'Auto-calculated from unit price × quantity; editable for custom totals',
                     components: {
@@ -436,9 +430,10 @@ export const Orders: CollectionConfig = {
       type: 'number',
       required: true,
       min: 0,
-      access: orderFinancialFieldAccess,
       admin: {
         position: 'sidebar',
+        description:
+          'Totals and line items are locked while a payment link is live and after payment. Saving a change then shows an error.',
       },
     },
     {
@@ -446,7 +441,6 @@ export const Orders: CollectionConfig = {
       type: 'number',
       min: 0,
       defaultValue: 0,
-      access: orderFinancialFieldAccess,
       admin: {
         position: 'sidebar',
       },
@@ -456,7 +450,6 @@ export const Orders: CollectionConfig = {
       type: 'number',
       min: 0,
       defaultValue: 0,
-      access: orderFinancialFieldAccess,
       admin: {
         position: 'sidebar',
       },
@@ -466,7 +459,6 @@ export const Orders: CollectionConfig = {
       type: 'number',
       required: true,
       min: 0,
-      access: orderFinancialFieldAccess,
       admin: {
         position: 'sidebar',
       },
@@ -475,7 +467,6 @@ export const Orders: CollectionConfig = {
       name: 'hasAdminAdjustments',
       type: 'checkbox',
       defaultValue: false,
-      access: orderFinancialFieldAccess,
       admin: {
         readOnly: true,
         position: 'sidebar',
@@ -508,7 +499,7 @@ export const Orders: CollectionConfig = {
       },
     ],
     beforeChange: [
-      ({ data, operation, originalDoc }) => {
+      ({ data, operation, originalDoc, context }) => {
         if (operation === 'create' && data && !data.orderNumber) {
           data.orderNumber = generateOrderNumber()
         }
@@ -518,6 +509,24 @@ export const Orders: CollectionConfig = {
         }
 
         if (operation === 'update' && originalDoc) {
+          // Status rules (audit item 6). Server code that moves orders
+          // (endpoints, webhook, return page, cron) passes systemTransition.
+          const from = originalDoc.status as OrderStatus
+          const to = (data.status ?? from) as OrderStatus
+          const system = Boolean(context?.systemTransition)
+          assertOrderStatusTransition(from, to, { system })
+
+          // Manual "paid by other means" (audit item 2): record when.
+          if (
+            !system &&
+            from === ORDER_STATUS.AWAITING_PAYMENT &&
+            to === ORDER_STATUS.PAID &&
+            !data.paidAt
+          ) {
+            data.paidAt = new Date().toISOString()
+          }
+
+          // Throws a visible ValidationError (no silent drop, audit item 6).
           assertOrderFinancialFieldsUnchanged(data as Partial<Order>, originalDoc as Order)
         }
 
@@ -571,6 +580,20 @@ export const Orders: CollectionConfig = {
           from: prevStatus,
           to: nextStatus,
         })
+
+        // Manual paid while a link was live: withdraw the gateway session after
+        // commit, unless the customer has in fact paid on it (audit item 2).
+        if (
+          !context?.systemTransition &&
+          prevStatus === ORDER_STATUS.AWAITING_PAYMENT &&
+          nextStatus === ORDER_STATUS.PAID &&
+          order.paymentReference
+        ) {
+          await runAfterResponse(() => releaseGatewaySessionAfterManualPaid(order), {
+            event: 'manual_paid_session_release',
+            orderId: order.id,
+          })
+        }
 
         // afterChange runs inside the update's DB transaction, before commit.
         // A caller that must not emit a phantom email if that transaction rolls

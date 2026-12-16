@@ -1,12 +1,15 @@
 'use client'
 
-import { Button, toast, useDocumentInfo } from '@payloadcms/ui'
+import { Button, toast, useDocumentInfo, useForm } from '@payloadcms/ui'
 import React, { useCallback, useState } from 'react'
 
 import { ORDER_STATUS } from '@/lib/contracts'
 
 export function SendPaymentLinkButton() {
   const { id, data, setData } = useDocumentInfo()
+  // Reset the form to the server's copy after an action, so a later Save does
+  // not submit stale values (audit item 25).
+  const { reset } = useForm()
   const [loading, setLoading] = useState(false)
 
   const status = typeof data?.status === 'string' ? data.status : ''
@@ -44,6 +47,7 @@ export function SendPaymentLinkButton() {
 
       if (body.order) {
         setData(body.order)
+        await reset(body.order)
       }
 
       if (body.emailSent === false) {
@@ -64,7 +68,7 @@ export function SendPaymentLinkButton() {
     } finally {
       setLoading(false)
     }
-  }, [id, loading, setData])
+  }, [id, loading, reset, setData])
 
   if (!id) {
     return null

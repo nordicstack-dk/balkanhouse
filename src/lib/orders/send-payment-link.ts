@@ -1,7 +1,8 @@
 import { routing, type Locale } from '@/i18n/routing'
 import { ORDER_STATUS } from '@/lib/contracts'
 import { sendPaymentLink as sendPaymentLinkEmail } from '@/lib/email/send-order-email'
-import { getPaymentGateway, PAYMENT_PROVIDER } from '@/lib/payment'
+import { getPaymentGateway, PAYMENT_PROVIDER, type PaymentGateway } from '@/lib/payment'
+import type { Payload } from 'payload'
 import { createLogger, maskEmail } from '@/lib/log'
 import { computeOrderTotals } from '@/lib/orders/order-totals'
 import { getPayloadClient } from '@/lib/payload'
@@ -38,8 +39,11 @@ function buildReturnUrl(order: Order): string {
   return `${base}/${locale}/checkout/confirmation?order=${encodeURIComponent(order.orderNumber)}`
 }
 
-export async function sendPaymentLink(orderId: number | string): Promise<SendPaymentLinkResult> {
-  const payload = await getPayloadClient()
+export async function sendPaymentLink(
+  orderId: number | string,
+  deps: { payload?: Payload; gateway?: PaymentGateway } = {},
+): Promise<SendPaymentLinkResult> {
+  const payload = deps.payload ?? (await getPayloadClient())
 
   log.info('requested', { orderId })
 
@@ -96,14 +100,67 @@ export async function sendPaymentLink(orderId: number | string): Promise<SendPay
     return { ok: false, error: 'Order total must be greater than zero', status: 400 }
   }
 
-  const gateway = getPaymentGateway()
-  const { paymentLinkUrl, paymentReference } = await gateway.createPaymentLink({
-    orderId: order.id,
-    amountDkk: order.totalDkk,
-    currency: 'DKK',
-    customerEmail: order.customerEmail,
-    returnUrl: buildReturnUrl(order),
+  // Claim the order before calling the gateway (audit item 4): a conditional
+  // update that only one concurrent request (two tabs, two admins) can win.
+  // The loser gets 409 instead of creating a second session and email.
+  const claim = await payload.update({
+    collection: 'orders',
+    where: {
+      id: { equals: order.id },
+      status: { equals: ORDER_STATUS.AWAITING_CONFIRMATION },
+    },
+    context: { systemTransition: true },
+    data: {
+      status: ORDER_STATUS.AWAITING_PAYMENT,
+      paymentProvider: PAYMENT_PROVIDER,
+      paymentLinkSentAt: new Date().toISOString(),
+      // The amount fixed at Frisbii, compared with the charge on payment (item 3).
+      paymentAmountDkk: order.totalDkk,
+    },
   })
+  if (!claim.docs[0]) {
+    log.warn('rejected', { orderId, reason: 'claimed_concurrently' })
+    return {
+      ok: false,
+      error: 'A payment link is already being sent for this order. Reload the page.',
+      status: 409,
+    }
+  }
+
+  let paymentLinkUrl: string
+  let paymentReference: string
+  try {
+    const gateway = deps.gateway ?? getPaymentGateway()
+    ;({ paymentLinkUrl, paymentReference } = await gateway.createPaymentLink({
+      orderId: order.id,
+      amountDkk: order.totalDkk,
+      currency: 'DKK',
+      customerEmail: order.customerEmail,
+      returnUrl: buildReturnUrl(order),
+    }))
+  } catch (err) {
+    // Release the claim so the operator can try again.
+    log.error('gateway link creation failed; claim released', { orderId: order.id, err })
+    await payload.update({
+      collection: 'orders',
+      where: {
+        id: { equals: order.id },
+        status: { equals: ORDER_STATUS.AWAITING_PAYMENT },
+        paymentReference: { exists: false },
+      },
+      context: { systemTransition: true },
+      data: {
+        status: ORDER_STATUS.AWAITING_CONFIRMATION,
+        paymentLinkSentAt: null,
+        paymentAmountDkk: null,
+      },
+    })
+    return {
+      ok: false,
+      error: 'Frisbii could not create the payment link. Nothing was sent; try again.',
+      status: 502,
+    }
+  }
 
   log.info('gateway link created', {
     orderId: order.id,
@@ -114,12 +171,10 @@ export async function sendPaymentLink(orderId: number | string): Promise<SendPay
   const updated = (await payload.update({
     collection: 'orders',
     id: order.id,
+    context: { systemTransition: true },
     data: {
-      status: ORDER_STATUS.AWAITING_PAYMENT,
-      paymentProvider: PAYMENT_PROVIDER,
       paymentReference,
       paymentLinkUrl,
-      paymentLinkSentAt: new Date().toISOString(),
     },
   })) as Order
 

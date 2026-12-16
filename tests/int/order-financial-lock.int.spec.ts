@@ -41,6 +41,25 @@ describe('isOrderFinanciallyLocked', () => {
       true,
     )
   })
+
+  it('also locks awaiting_payment while a payment link is live (audit item 3)', () => {
+    expect(
+      canUpdateOrderFinancialFields({
+        status: ORDER_STATUS.AWAITING_PAYMENT,
+        paymentReference: 'cs_123',
+      } as Order),
+    ).toBe(false)
+    let message = ''
+    try {
+      assertOrderFinancialFieldsUnchanged(
+        { totalDkk: 90 },
+        { ...baseOrder(), status: ORDER_STATUS.AWAITING_PAYMENT, paymentReference: 'cs_123' } as Order,
+      )
+    } catch (err) {
+      message = (err as { data?: { errors?: { message: string }[] } }).data?.errors?.[0]?.message ?? ''
+    }
+    expect(message).toMatch(/payment link is live/)
+  })
 })
 
 describe('assertOrderFinancialFieldsUnchanged', () => {

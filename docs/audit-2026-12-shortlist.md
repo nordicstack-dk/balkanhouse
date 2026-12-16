@@ -42,7 +42,8 @@ Verdict key: **Confirmed** = the claim holds as written. **Partly confirmed** = 
     - Same files as items 5, 7 and 16 (batch 1).
     - Needs the owner to say which Frisbii webhook events are subscribed.
 
-- [ ] 2. Manual "Paid" in admin leaves the Frisbii link live and `paidAt` empty
+- [x] 2. Manual "Paid" in admin leaves the Frisbii link live and `paidAt` empty
+  - **Fixed in batch 2**, a manual awaiting_payment → paid sets `paidAt`; after commit the Frisbii session is withdrawn unless `getCharge` shows the customer also paid online (then kept, and `paymentAlert` flags a possible double payment).
   - **Verdict:** Confirmed.
   - **Severity:** Medium (keep).
   - **Evidence:**
@@ -56,8 +57,8 @@ Verdict key: **Confirmed** = the claim holds as written. **Partly confirmed** = 
     - Cancel the session after commit (`runAfterResponse`), or in the transition handler from item 6, rather than inside the transaction.
     - Depends on item 6 (transition table) and touches the same `Orders.ts` hook (batch 2).
 
-- [ ] 3. Totals stay editable while a payment link is live, and the charged amount is never compared with the order
-  - **Partly fixed in batch 1**: `getCharge` returns the amount; a mismatch with `paymentAmountDkk` (or `totalDkk`) sets `paymentAlert` and the order is still marked paid. Remaining: the lock while a link is live and storing `paymentAmountDkk` (batch 2).
+- [x] 3. Totals stay editable while a payment link is live, and the charged amount is never compared with the order
+  - **Fixed in batches 1 and 2**, totals lock while a link is live (`awaiting_payment` with a session); `paymentAmountDkk` is stored at link creation and compared with the charged amount (mismatch → `paymentAlert`, order still paid).
   - **Verdict:** Confirmed.
   - **Severity:** Medium (keep).
   - **Evidence:**
@@ -71,7 +72,8 @@ Verdict key: **Confirmed** = the claim holds as written. **Partly confirmed** = 
     - Have `getChargeState` also return `amount` (Frisbii charge object) and compare it with the order on settle. On a mismatch, flag the order rather than refusing it.
     - Batch 2 for the lock; the amount compare goes with batch 1 (`frisbii.ts`).
 
-- [ ] 4. "Send payment link" double click creates two gateway sessions and two emails
+- [x] 4. "Send payment link" double click creates two gateway sessions and two emails
+  - **Fixed in batch 2**, the order is claimed with a conditional update before the gateway call (loser gets 409); a gateway failure releases the claim and answers 502.
   - **Verdict:** Partly confirmed.
   - **Severity:** Medium → **Low**. The admin button already prevents a same-tab double click; what remains is two tabs or two admins at once.
   - **Evidence:**
@@ -98,7 +100,8 @@ Verdict key: **Confirmed** = the claim holds as written. **Partly confirmed** = 
     - In `cancelPaymentLink`, add `status: { equals: awaiting_payment }` to the update's `where`.
     - Batch 1.
 
-- [ ] 6. Order status is a free select with no transition rules, and the financial lock is silent
+- [x] 6. Order status is a free select with no transition rules, and the financial lock is silent
+  - **Fixed in batch 2**, transition table in `beforeChange` (`src/lib/orders/order-transitions.ts`), server paths pass `context.systemTransition`; field-level `access.update` removed so the lock throws a visible `ValidationError` instead of dropping the change. Payload has no conditional `admin.readOnly`, so the fields are not greyed out; a sidebar description says they are locked.
   - **Verdict:** Partly confirmed. Both defects are real, but the "silent" part is mis-located.
   - **Severity:** Medium (keep).
   - **Evidence:**
@@ -387,7 +390,8 @@ Verdict key: **Confirmed** = the claim holds as written. **Partly confirmed** = 
   - **How verified:** code.
   - **Fix:** Parse CSV with `xlsx.read(buffer, {type:'buffer'})`; SheetJS handles quotes and `;` separators. Batch 6.
 
-- [ ] 25. The admin form stays stale after "Send payment link"
+- [x] 25. The admin form stays stale after "Send payment link"
+  - **Fixed in batch 2**, all three Payment-tab buttons call `useForm().reset(doc)` after success.
   - **Verdict:** Confirmed.
   - **Severity:** Medium → **Low**. The audit's own test showed that a Save from the stale form did not revert the server state, so the risk is confusion, not corruption.
   - **Evidence:** `SendPaymentLinkButton.tsx:45-47` only calls `setData(body.order)`, which updates document info. It does not update form fields, and there is no `router.refresh()`. The cancel buttons behave the same way.
