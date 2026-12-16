@@ -1,7 +1,7 @@
+import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-
-import { getPayload } from 'payload'
-import config from '../../src/payload.config.js'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 /**
  * Throwaway admin for the e2e admin tests. A random password per run (audit
@@ -13,41 +13,34 @@ export const testUser = {
   password: randomBytes(24).toString('base64url'),
 }
 
+const runner = path.join(path.dirname(fileURLToPath(import.meta.url)), 'seed-user.run.ts')
+
 /**
- * Seeds a test user for e2e admin tests.
+ * Payload is booted in a separate `tsx` process. Inside Playwright's test
+ * loader, the config's `next/cache` import does not resolve under native ESM,
+ * so importing the Payload config here fails before any test runs. The child
+ * inherits DATABASE_URL, which playwright.config.ts already switched to the
+ * test database; the password travels in the environment, not in argv.
  */
-export async function seedTestUser(): Promise<void> {
-  const payload = await getPayload({ config })
-
-  // Delete existing test user if any
-  await payload.delete({
-    collection: 'users',
-    where: {
-      email: {
-        equals: testUser.email,
-      },
+function run(action: 'seed' | 'cleanup'): void {
+  const { NODE_OPTIONS: _drop, ...env } = process.env
+  execFileSync(process.execPath, ['--import', 'tsx/esm', runner, action], {
+    env: {
+      ...env,
+      NODE_OPTIONS: '--no-deprecation',
+      E2E_USER_EMAIL: testUser.email,
+      E2E_USER_PASSWORD: testUser.password,
     },
-  })
-
-  // Create fresh test user
-  await payload.create({
-    collection: 'users',
-    data: testUser,
+    stdio: 'inherit',
   })
 }
 
-/**
- * Cleans up test user after tests
- */
-export async function cleanupTestUser(): Promise<void> {
-  const payload = await getPayload({ config })
+/** Seeds a test user for e2e admin tests. */
+export async function seedTestUser(): Promise<void> {
+  run('seed')
+}
 
-  await payload.delete({
-    collection: 'users',
-    where: {
-      email: {
-        equals: testUser.email,
-      },
-    },
-  })
+/** Cleans up test user after tests. */
+export async function cleanupTestUser(): Promise<void> {
+  run('cleanup')
 }

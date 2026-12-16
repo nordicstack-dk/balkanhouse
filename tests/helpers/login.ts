@@ -26,6 +26,7 @@ export async function login({
 
   await page.waitForURL(`${serverURL}/admin`)
 
-  const dashboardArtifact = page.locator('.step-nav__first')
-  await expect(dashboardArtifact).toBeVisible()
+  // The dashboard is customised; the "Orders needing action" panel is its marker.
+  const dashboardArtifact = page.getByRole('heading', { name: 'Orders needing action' })
+  await expect(dashboardArtifact).toBeVisible({ timeout: 30_000 })
 }

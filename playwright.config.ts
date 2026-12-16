@@ -31,7 +31,9 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      use: { ...devices['Desktop Chrome'], channel: 'chromium' },
+      // PLAYWRIGHT_CHANNEL=chrome uses the installed Google Chrome, for machines where
+      // Playwright's own Chromium build will not start.
+      use: { ...devices['Desktop Chrome'], channel: process.env.PLAYWRIGHT_CHANNEL || 'chromium' },
     },
   ],
   webServer: {
