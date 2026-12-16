@@ -2,6 +2,7 @@ import { ORDER_STATUS } from '@/lib/contracts'
 import { createLogger } from '@/lib/log'
 import { applyPaymentWebhook } from '@/lib/orders/apply-payment-webhook'
 import { getPaymentGateway } from '@/lib/payment'
+import { parseOrderNumberParam } from '@/lib/orders/order-number'
 import { isSuccessfulChargeState, orderHandleFromId } from '@/lib/payment/frisbii'
 import type { Payload } from 'payload'
 import type { Order } from '@/payload-types'
@@ -14,8 +15,11 @@ export type VerifyPaymentReturnResult = {
   reason?: string
 }
 
-async function findOrderByNumber(payload: Payload, orderNumber: string): Promise<Order | null> {
-  const trimmed = orderNumber.trim()
+async function findOrderByNumber(payload: Payload, orderNumber: unknown): Promise<Order | null> {
+  // Defensive (security review AUTHZ-1): the value comes from a query string,
+  // where a repeated key is an array. Only a well-formed order number is looked
+  // up; anything else is simply "not found", never a TypeError.
+  const trimmed = parseOrderNumberParam(orderNumber)
   if (!trimmed) {
     return null
   }
@@ -43,13 +47,16 @@ async function findOrderByNumber(payload: Payload, orderNumber: string): Promise
  */
 export async function verifyPaymentOnReturn(
   payload: Payload,
-  orderNumber: string,
+  orderNumber: unknown,
 ): Promise<VerifyPaymentReturnResult> {
-  log.info('verifying', { orderNumber })
+  // Log the value only when it is a plausible order number, so a crafted query
+  // string cannot put arbitrary text into the logs.
+  const loggable = parseOrderNumberParam(orderNumber) ?? '(invalid)'
+  log.info('verifying', { orderNumber: loggable })
 
   const order = await findOrderByNumber(payload, orderNumber)
   if (!order) {
-    log.warn('order not found', { orderNumber })
+    log.warn('order not found', { orderNumber: loggable })
     return { order: null, applied: false, reason: 'order_not_found' }
   }
 

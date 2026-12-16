@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto'
 
 import { toOre } from '@/lib/pricing'
 
+import { InvalidWebhookPayloadError } from './types'
 import type {
   CancelPaymentSessionResult,
   ChargeInfo,
@@ -129,10 +130,12 @@ function verifyWebhookSignature(
   const timestamp = event.timestamp
   const id = event.id
 
-  if (timestamp && id) {
+  // Only strings are signed; a number/object here is treated as missing, so it
+  // fails as a bad signature (never as a TypeError).
+  if (typeof timestamp === 'string' && timestamp && typeof id === 'string' && id) {
     const computed = computeWebhookSignature(timestamp, id, secret)
-    const provided = event.signature ?? headerSignature
-    if (provided && signaturesMatch(computed, provided)) {
+    const provided = typeof event.signature === 'string' ? event.signature : headerSignature
+    if (typeof provided === 'string' && provided && signaturesMatch(computed, provided)) {
       return
     }
 
@@ -306,6 +309,11 @@ export class FrisbiiPaymentGateway implements PaymentGateway {
     headers: Record<string, string>,
   ): Promise<PaymentWebhookResult> {
     const webhookSecret = process.env.FLATPAY_WEBHOOK_SECRET
+
+    // A JSON `null`, array or scalar is not a webhook (security review INPUT-8).
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      throw new InvalidWebhookPayloadError('Frisbii webhook body must be a JSON object')
+    }
     const event = body as FrisbiiWebhookEvent
 
     if (webhookSecret) {
@@ -322,19 +330,38 @@ export class FrisbiiPaymentGateway implements PaymentGateway {
       )
     }
 
-    const eventType = event.event_type?.toLowerCase() ?? ''
-    const orderId = event.invoice ?? ''
-    const sessionId = event.payment_method_reference
-    const status = resolveWebhookStatus(eventType)
+    // Checked after the signature, so unsigned junk still answers 401. A signed
+    // event with a non-string field is malformed, not a server error (INPUT-8).
+    for (const field of [
+      'id',
+      'timestamp',
+      'event_type',
+      'event_id',
+      'invoice',
+      'payment_method_reference',
+    ] as const) {
+      const value = event[field]
+      if (value !== undefined && value !== null && typeof value !== 'string') {
+        throw new InvalidWebhookPayloadError(`Frisbii webhook field ${field} must be a string`)
+      }
+    }
+    const str = (value: string | null | undefined): string | undefined =>
+      typeof value === 'string' ? value : undefined
+
+    const eventType = str(event.event_type)
+    const invoice = str(event.invoice)
+    const sessionId = str(event.payment_method_reference)
+    const status = resolveWebhookStatus(eventType?.toLowerCase() ?? '')
 
     return {
-      orderId,
-      paymentReference: sessionId ?? event.invoice ?? '',
+      orderId: invoice ?? '',
+      paymentReference: sessionId ?? invoice ?? '',
       status,
-      eventId: event.event_id,
-      eventType: event.event_type,
+      webhookId: str(event.id),
+      eventId: str(event.event_id),
+      eventType,
       sessionId,
-      eventTimestamp: event.timestamp,
+      eventTimestamp: str(event.timestamp),
     }
   }
 

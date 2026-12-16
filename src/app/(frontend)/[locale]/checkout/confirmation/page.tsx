@@ -1,6 +1,6 @@
-import { OrderPlacedTracker } from '@/components/analytics/OrderPlacedTracker'
 import { ORDER_STATUS } from '@/lib/contracts'
 import { maskEmail } from '@/lib/log'
+import { parseOrderNumberParam } from '@/lib/orders/order-number'
 import { verifyPaymentOnReturn } from '@/lib/orders/verify-payment-return'
 import { formatPriceDkk, includedVatDkk } from '@/lib/pricing'
 import { businessInfoFromSettings } from '@/lib/business-info'
@@ -15,7 +15,8 @@ import type { Locale } from '@/i18n/routing'
 
 type Props = {
   params: Promise<{ locale: string }>
-  searchParams: Promise<{ order?: string }>
+  // A repeated key (`?order=a&order=b`) arrives as an array.
+  searchParams: Promise<{ order?: string | string[] }>
 }
 
 // Cap the function so a slow DB/gateway can never hang the return page to the
@@ -24,7 +25,12 @@ export const maxDuration = 20
 
 export default async function CheckoutConfirmationPage({ params, searchParams }: Props) {
   const { locale } = await params
-  const { order: orderNumber } = await searchParams
+  const { order: rawOrder } = await searchParams
+  // Only a well-formed order number is ever looked up or printed (security
+  // review AUTHZ-1). An array, free text or anything else is treated as
+  // not_found, so the page can never be made to echo attacker text, not even in
+  // the 'unknown' (slow lookup) state below.
+  const orderNumber = parseOrderNumberParam(rawOrder)
   setRequestLocale(locale as Locale)
 
   const [t, tPrice, settings] = await Promise.all([
@@ -108,9 +114,9 @@ export default async function CheckoutConfirmationPage({ params, searchParams }:
 
   return (
     <div className="rounded-shell mx-auto max-w-lg bg-paper p-10 text-center shadow-lift ring-1 ring-line/60">
-      {/* Closes the analytics funnel. Only fires for an order that exists, so a
-          made-up ?order= value is not counted as a sale (audit item 14). */}
-      {lookup === 'found' && <OrderPlacedTracker />}
+      {/* No analytics event here: order_placed is recorded server-side when the
+          order is created (security review INPUT-6), so a page view, a refresh
+          or a forged beacon is never counted as a sale. */}
       {/* Drawn check in its own well — the ✓ glyph rendered at a different weight
           and baseline in every font that happened to serve it. */}
       <div

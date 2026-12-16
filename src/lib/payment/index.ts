@@ -28,3 +28,4 @@ export type {
 } from './types'
 
 export { createFrisbiiGateway } from './frisbii'
+export { InvalidWebhookPayloadError } from './types'

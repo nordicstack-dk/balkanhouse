@@ -17,12 +17,29 @@ export interface PaymentWebhookResult {
   orderId: string
   paymentReference: string
   status: PaymentWebhookStatus
+  /**
+   * Webhook id (Frisbii `id`). Covered by the signature, so it is the dedupe
+   * key (security review AUTHZ-9); a redelivery of one webhook keeps it.
+   */
+  webhookId?: string
+  /** Event id (Frisbii `event_id`). NOT covered by the signature. */
   eventId?: string
   eventType?: string
   /** Charge session id from Frisbii (`payment_method_reference`). */
   sessionId?: string
   /** Event creation time as sent by the gateway (ISO 8601), when present. */
   eventTimestamp?: string
+}
+
+/**
+ * A webhook body that is not the shape the gateway documents (not a JSON
+ * object, or a field of the wrong type). The route answers 400, not 500.
+ */
+export class InvalidWebhookPayloadError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'InvalidWebhookPayloadError'
+  }
 }
 
 /**

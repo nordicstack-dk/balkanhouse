@@ -179,3 +179,21 @@ export function country(headers: Headers): string | null {
   if (!code || !/^[A-Z]{2}$/.test(code)) return null
   return code
 }
+
+/**
+ * The site host mixed into the visitor hash and used to spot same-site
+ * referrers, from the request's Host header (port dropped).
+ *
+ * Both the collect route and server-side events (server actions, which have
+ * headers but no request URL) derive it here, so one visitor gets the same hash
+ * from either path. On Vercel this is what `request.url` carried anyway.
+ */
+export function siteHostFromHeaders(headers: Headers, fallback = 'localhost'): string {
+  const raw = headers.get('host')?.trim()
+  if (!raw) return fallback
+  try {
+    return new URL(`http://${raw}`).hostname.toLowerCase() || fallback
+  } catch {
+    return fallback
+  }
+}

@@ -19,7 +19,7 @@ import { ANALYTICS_COLLECT_PATH } from './contracts'
  */
 
 type Payload = {
-  type: 'pageview' | 'add_to_cart' | 'order_placed' | 'duration'
+  type: 'pageview' | 'add_to_cart' | 'duration'
   path?: string
   referrer?: string | null
   viewId?: string | null
@@ -91,7 +91,10 @@ export function trackAddToCart(productSku: string | null | undefined): void {
   })
 }
 
-/** Records a completed order, from the confirmation page. */
-export function trackOrderPlaced(): void {
-  send({ type: 'order_placed', path: window.location.pathname })
-}
+/**
+ * @deprecated No-op. `order_placed` is recorded server-side when the order is
+ * created, and the collect endpoint rejects it (security review INPUT-6). Kept
+ * only so the now-unused OrderPlacedTracker component still compiles until it
+ * is removed.
+ */
+export function trackOrderPlaced(): void {}
