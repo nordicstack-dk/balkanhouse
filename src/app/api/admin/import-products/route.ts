@@ -5,6 +5,8 @@ import { NextResponse } from 'next/server'
 import { ImportFileError, importProductsFromBuffer } from '@/lib/import-products'
 import { getPayloadClient } from '@/lib/payload'
 
+import { internalErrorResponse } from '../_lib/error-response'
+
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 const ALLOWED_EXTENSIONS = new Set(['.xlsx', '.xls', '.csv'])
 
@@ -74,13 +76,13 @@ export async function POST(request: Request) {
     // the chunk was written. 422 tells the client to show them (audit item 23).
     return NextResponse.json(summary, { status: summary.errors.length ? 422 : 200 })
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : 'Import failed'
-    console.error('[import-products]', error)
     // A problem in the file itself (bad cell, duplicate SKU) is the merchant's
-    // to fix, with the row number in the message; anything else is ours.
-    return NextResponse.json(
-      { error: message },
-      { status: error instanceof ImportFileError ? 422 : 500 },
-    )
+    // to fix, with the row number in the message; anything else is ours and
+    // gets a generic message, the details go to the server log (SUPPLY-15).
+    if (error instanceof ImportFileError) {
+      console.error('[import-products]', error)
+      return NextResponse.json({ error: error.message }, { status: 422 })
+    }
+    return internalErrorResponse('import-products', error, 'Import failed')
   }
 }

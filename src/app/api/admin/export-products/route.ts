@@ -4,6 +4,8 @@ import { NextResponse } from 'next/server'
 import { buildProductExportWorkbook } from '@/lib/export-products'
 import { getPayloadClient } from '@/lib/payload'
 
+import { internalErrorResponse } from '../_lib/error-response'
+
 /** Building the sheet reads the whole catalogue, so give it room. */
 export const maxDuration = 120
 
@@ -28,8 +30,6 @@ export async function GET() {
       },
     })
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : 'Export failed'
-    console.error('[export-products]', error)
-    return NextResponse.json({ error: message }, { status: 500 })
+    return internalErrorResponse('export-products', error, 'Export failed')
   }
 }
