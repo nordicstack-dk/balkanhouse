@@ -119,13 +119,17 @@ async function fetchCharge(
   return getCharge(orderHandleFromId(order.id))
 }
 
-async function notifyAfterCommit(order: Order, kind: 'paid' | 'cancelled'): Promise<void> {
+async function notifyAfterCommit(
+  payload: Payload,
+  order: Order,
+  kind: 'paid' | 'cancelled',
+): Promise<void> {
   // Post-commit, best-effort: a Resend hiccup must not fail the (already
   // committed) status change or make the webhook retry a write that succeeded.
   // Awaited, not deferred: the webhook route and the cron are plain requests,
   // and the confirmation page keeps this whole chain alive with after() (item 20).
   const send = kind === 'paid' ? sendPaymentConfirmed : sendOrderCancelled
-  await send(order).catch((err) => {
+  await send(order, { payload }).catch((err) => {
     log.error('status email failed (order already updated)', { orderId: order.id, to: kind, err })
   })
 }
@@ -223,7 +227,7 @@ async function applyPaid(
     return { applied: false, orderId: order.id, reason: 'already_applied' }
   }
 
-  await notifyAfterCommit(updated, 'paid')
+  await notifyAfterCommit(payload, updated, 'paid')
   return { applied: true, orderId: order.id }
 }
 
@@ -269,7 +273,7 @@ async function applyCancelled(
     return { applied: false, orderId: order.id, reason: 'already_applied' }
   }
 
-  await notifyAfterCommit(updated, 'cancelled')
+  await notifyAfterCommit(payload, updated, 'cancelled')
   return { applied: true, orderId: order.id }
 }
 

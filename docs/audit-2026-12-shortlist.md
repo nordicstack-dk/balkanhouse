@@ -312,7 +312,8 @@ Verdict key: **Confirmed** = the claim holds as written. **Partly confirmed** = 
     - Delete the `toBeDefined()` smoke test.
     - Needs the owner to provide a test database. Batch 5a.
 
-- [ ] 19. Email failures are invisible: no failed row, no retry, no admin signal; raw addresses logged; no `replyTo`
+- [x] 19. Email failures are invisible: no failed row, no retry, no admin signal; raw addresses logged; no `replyTo`
+  - **Fixed in batch 5b**, every non-ok send (not configured, missing address, Resend error, exception) writes a `failed` `order-emails` row with the error; the attention panel counts unresolved failed or bounced rows; the Email activity tab has a "Resend" button (`POST /api/orders/:id/resend-email`) that stamps `resolvedAt`; addresses are masked in all log lines; `replyTo` comes from `RESEND_REPLY_TO` or the Settings support email, only when one is set. Order emails are now listed in the admin nav so the panel can link to them.
   - **Verdict:** Partly confirmed.
   - **Severity:** Medium (keep).
   - **Evidence:**

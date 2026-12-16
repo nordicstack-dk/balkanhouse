@@ -326,7 +326,7 @@ export async function createOrder(
         orderId: order.id,
         email: maskEmail(email),
       })
-      return sendOrderReceived(order).catch((err) => {
+      return sendOrderReceived(order, { payload }).catch((err) => {
         log.error('order-received email failed', { orderId: order.id, email: maskEmail(email), err })
       })
     }

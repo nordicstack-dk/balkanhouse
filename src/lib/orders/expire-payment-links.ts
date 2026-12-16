@@ -169,7 +169,7 @@ async function expireOneOrder(
   })
 
   // Best-effort, post-commit: a Resend hiccup must not fail the run.
-  await sendOrderCancelled(cancelled).catch((err) => {
+  await sendOrderCancelled(cancelled, { payload }).catch((err) => {
     log.error('cancellation email failed', { orderId: cancelled.id, err })
   })
 

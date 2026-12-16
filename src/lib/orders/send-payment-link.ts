@@ -178,7 +178,7 @@ export async function sendPaymentLink(
     },
   })) as Order
 
-  const emailResult = await sendPaymentLinkEmail(updated, paymentLinkUrl)
+  const emailResult = await sendPaymentLinkEmail(updated, paymentLinkUrl, { payload })
   if (!emailResult.ok) {
     log.error('email failed', {
       orderId: updated.id,

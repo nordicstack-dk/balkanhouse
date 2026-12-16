@@ -7,9 +7,11 @@ import { EMAIL_STATUS_OPTIONS, EMAIL_TYPE_OPTIONS } from '@/lib/contracts'
  * sent (status = sent) and advanced by the Resend webhook as delivery events
  * arrive (delivered → opened → clicked, or bounced/complained/failed).
  *
- * Hidden from the admin nav — surfaced only via the "Email activity" panel on
- * the order page. Rows are written server-side via the local API, never edited
- * by hand in the admin UI.
+ * Surfaced on the order page ("Email activity" tab) and listed in the admin nav
+ * so the attention panel can link to failed sends (audit item 19). A send that
+ * fails is recorded with status `failed`; "Resend" on the order page sends it
+ * again and stamps `resolvedAt` on the failed row. Rows are written server-side
+ * via the local API, never edited by hand in the admin UI.
  */
 export const OrderEmails: CollectionConfig = {
   slug: 'order-emails',
@@ -20,8 +22,7 @@ export const OrderEmails: CollectionConfig = {
   admin: {
     useAsTitle: 'subject',
     group: 'Sales',
-    hidden: true,
-    defaultColumns: ['emailType', 'to', 'status', 'sentAt'],
+    defaultColumns: ['emailType', 'order', 'to', 'status', 'lastError', 'sentAt'],
     description: 'Delivery status of order emails, tracked from Resend webhooks.',
   },
   fields: [
@@ -75,6 +76,15 @@ export const OrderEmails: CollectionConfig = {
       type: 'text',
       admin: {
         description: 'Latest bounce/failure detail reported by Resend, if any.',
+      },
+    },
+    {
+      name: 'resolvedAt',
+      type: 'date',
+      admin: {
+        date: { pickerAppearance: 'dayAndTime' },
+        description:
+          'Set when a failed or bounced email was resent successfully; it then no longer counts in the attention panel.',
       },
     },
   ],

@@ -323,7 +323,7 @@ export interface Product {
   createdAt: string;
 }
 /**
- * Time-boxed discounts applied to selected products. A promotion is live between its start and end dates (inclusive).
+ * Time-boxed discounts applied to selected products. A promotion is live from the start of its first day to the end of its last day (Copenhagen time). When several promotions include one product, the highest discount applies.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "promotions".
@@ -339,11 +339,11 @@ export interface Promotion {
    */
   percentOff: number;
   /**
-   * First day the promotion is active (inclusive).
+   * First day the promotion is active, from 00:00 Copenhagen time.
    */
   startDate: string;
   /**
-   * Last day the promotion is active (inclusive).
+   * Last day the promotion is active, until 23:59 Copenhagen time.
    */
   endDate: string;
   /**
@@ -367,7 +367,7 @@ export interface Order {
    */
   locale?: string | null;
   /**
-   * Paid or shipped orders can be set to Cancelled after you issue a manual refund in Frisbii (Payment tab → Cancel order, or change status here and save).
+   * Allowed changes: awaiting confirmation → cancelled; awaiting payment → paid (paid by other means); paid → shipped or cancelled; shipped → cancelled. Sending or cancelling a payment link moves between awaiting confirmation and awaiting payment. Cancel paid or shipped orders only after refunding in Frisbii.
    */
   status: 'awaiting_confirmation' | 'awaiting_payment' | 'paid' | 'shipped' | 'cancelled';
   /**
@@ -441,6 +441,9 @@ export interface Order {
    * Set automatically when a payment needs a human: the charged amount differs from the order, or a payment arrived for a cancelled order. Check Frisbii, resolve (refund or reinstate), then clear this field.
    */
   paymentAlert?: string | null;
+  /**
+   * Totals and line items are locked while a payment link is live and after payment. Saving a change then shows an error.
+   */
   subtotalDkk: number;
   shippingCostDkk?: number | null;
   discountDkk?: number | null;
@@ -523,6 +526,10 @@ export interface OrderEmail {
    * Latest bounce/failure detail reported by Resend, if any.
    */
   lastError?: string | null;
+  /**
+   * Set when a failed or bounced email was resent successfully; it then no longer counts in the attention panel.
+   */
+  resolvedAt?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -908,6 +915,7 @@ export interface OrderEmailsSelect<T extends boolean = true> {
   bouncedAt?: T;
   lastEventAt?: T;
   lastError?: T;
+  resolvedAt?: T;
   updatedAt?: T;
   createdAt?: T;
 }

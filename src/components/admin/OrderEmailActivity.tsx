@@ -1,6 +1,6 @@
 'use client'
 
-import { useDocumentInfo } from '@payloadcms/ui'
+import { toast, useDocumentInfo } from '@payloadcms/ui'
 import React, { useCallback, useEffect, useState } from 'react'
 
 import {
@@ -54,10 +54,13 @@ function StatusBadge({ status }: { status: EmailStatus }) {
   )
 }
 
+const RESENDABLE = new Set<string>([EMAIL_STATUS.FAILED, EMAIL_STATUS.BOUNCED])
+
 export function OrderEmailActivity() {
   const { id } = useDocumentInfo()
   const [emails, setEmails] = useState<OrderEmail[] | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [resending, setResending] = useState<number | null>(null)
 
   const load = useCallback(async () => {
     if (!id) {
@@ -83,6 +86,34 @@ export function OrderEmailActivity() {
   useEffect(() => {
     void load()
   }, [load])
+
+  // Send a failed or bounced email again (audit item 19).
+  const resend = useCallback(
+    async (emailId: number) => {
+      if (!id || resending !== null) return
+      setResending(emailId)
+      try {
+        const response = await fetch(`/api/orders/${id}/resend-email`, {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ emailId }),
+        })
+        const body = (await response.json()) as { error?: string }
+        if (!response.ok) {
+          toast.error(body.error ?? 'Could not resend the email')
+        } else {
+          toast.success('Email sent again')
+        }
+      } catch {
+        toast.error('Could not resend the email')
+      } finally {
+        setResending(null)
+        void load()
+      }
+    },
+    [id, load, resending],
+  )
 
   if (!id) {
     return null
@@ -142,6 +173,27 @@ export function OrderEmailActivity() {
                     {email.lastError && (
                       <div style={{ opacity: 0.6, color: '#991b1b' }}>{email.lastError}</div>
                     )}
+                    {RESENDABLE.has(email.status) &&
+                      (email.resolvedAt ? (
+                        <div style={{ opacity: 0.6 }}>Resent {formatDate(email.resolvedAt)}</div>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={resending !== null}
+                          onClick={() => void resend(email.id)}
+                          style={{
+                            marginTop: '0.25rem',
+                            background: 'none',
+                            border: '1px solid currentColor',
+                            borderRadius: '0.25rem',
+                            padding: '0.125rem 0.5rem',
+                            fontSize: '0.75rem',
+                            cursor: resending !== null ? 'wait' : 'pointer',
+                          }}
+                        >
+                          {resending === email.id ? 'Sending…' : 'Resend'}
+                        </button>
+                      ))}
                   </td>
                   <td style={{ padding: '0.375rem 0.5rem' }}>{formatDate(email.sentAt)}</td>
                   <td style={{ padding: '0.375rem 0.5rem' }}>{formatDate(email.deliveredAt)}</td>

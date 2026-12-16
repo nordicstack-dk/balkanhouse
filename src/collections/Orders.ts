@@ -25,6 +25,7 @@ import { syncOrderTotalsData } from '@/lib/orders/order-totals'
 import { runAfterResponse } from '@/lib/after-response'
 import { sendPaymentLinkHandler } from '@/collections/endpoints/send-payment-link'
 import { cancelPaymentLinkHandler } from '@/collections/endpoints/cancel-payment-link'
+import { resendOrderEmailHandler } from '@/collections/endpoints/resend-order-email'
 import { createLogger } from '@/lib/log'
 import type { Order } from '@/payload-types'
 
@@ -56,6 +57,11 @@ export const Orders: CollectionConfig = {
       path: '/:id/cancel-payment-link',
       method: 'post',
       handler: cancelPaymentLinkHandler,
+    },
+    {
+      path: '/:id/resend-email',
+      method: 'post',
+      handler: resendOrderEmailHandler,
     },
   ],
   fields: [
@@ -561,7 +567,7 @@ export const Orders: CollectionConfig = {
       },
     ],
     afterChange: [
-      async ({ doc, previousDoc, operation, context }) => {
+      async ({ doc, previousDoc, operation, context, req }) => {
         if (operation !== 'update' || !previousDoc) {
           return
         }
@@ -626,7 +632,7 @@ export const Orders: CollectionConfig = {
         // out and roll back — the admin Save spun forever and the status change
         // was lost. Deferring lets the status commit immediately; Vercel keeps
         // the instance alive for the deferred send via `after()`/waitUntil.
-        await runAfterResponse(() => sender(order), {
+        await runAfterResponse(() => sender(order, { payload: req.payload }), {
           event: 'status_email',
           orderId: order.id,
           to: nextStatus,
