@@ -90,11 +90,3 @@ export function trackAddToCart(productSku: string | null | undefined): void {
     productSku: productSku ?? null,
   })
 }
-
-/**
- * @deprecated No-op. `order_placed` is recorded server-side when the order is
- * created, and the collect endpoint rejects it (security review INPUT-6). Kept
- * only so the now-unused OrderPlacedTracker component still compiles until it
- * is removed.
- */
-export function trackOrderPlaced(): void {}
