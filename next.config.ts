@@ -7,11 +7,12 @@ const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts')
 const isDev = process.env.NODE_ENV !== 'production'
 
 /**
- * Server Actions origin allow-list (pentest PT-1). Next already rejects a
- * Server Action whose Origin does not match the Host header; this also pins
- * the accepted origin to the configured public host. Read at build time; when
- * NEXT_PUBLIC_SERVER_URL is unset or invalid nothing is set and Next's default
- * same-host check applies.
+ * Server Actions origin allow-list (pentest PT-1). Next rejects a Server
+ * Action whose Origin does not match the request's Host (or X-Forwarded-Host);
+ * `allowedOrigins` only ADDS origins accepted on top of that same-host check,
+ * it does not restrict it. Listing the configured public host keeps actions
+ * working when a proxy rewrites Host. Read at build time; when
+ * NEXT_PUBLIC_SERVER_URL is unset or invalid nothing is added.
  */
 function serverActionsAllowedOrigins(): string[] | undefined {
   const raw = process.env.NEXT_PUBLIC_SERVER_URL
