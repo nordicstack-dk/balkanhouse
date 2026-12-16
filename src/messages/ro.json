@@ -69,7 +69,7 @@
     "increaseQuantity": "Crește cantitatea",
     "remove": "Elimină",
     "subtotal": "Subtotal",
-    "submitOrder": "Trimite comanda",
+    "submitOrder": "Continuă spre finalizare",
     "items": "{count, plural, =0 {0 produse} one {# produs} few {# produse} other {# produse}}"
   },
   "checkout": {
@@ -117,10 +117,16 @@
       "invalid_email": "Adresa de email nu este validă.",
       "privacy_consent_required": "Acceptă consimțământul privind datele personale pentru a plasa comanda.",
       "unavailable_products": "Unele produse din coș nu mai sunt disponibile. Actualizează coșul și încearcă din nou.",
-      "server_error": "A apărut o eroare. Încearcă din nou."
+      "server_error": "A apărut o eroare. Încearcă din nou.",
+      "invalid_input": "Unele date din formular nu sunt valide (de exemplu cantități prea mari sau texte prea lungi). Verifică și încearcă din nou."
     },
     "orderNotFoundTitle": "Comanda nu a fost găsită",
-    "orderNotFoundMessage": "Nu am găsit o comandă cu acest număr. Verifică linkul din emailul primit sau contactează-ne."
+    "orderNotFoundMessage": "Nu am găsit o comandă cu acest număr. Verifică linkul din emailul primit sau contactează-ne.",
+    "priceUpdatedTitle": "Comanda a fost trimisă, cu un preț actualizat",
+    "priceUpdatedMessage": "Unele prețuri s-au schimbat de când ai adăugat produsele în coș. Totalul comenzii tale este {total}.",
+    "priceUpdatedContinue": "Continuă",
+    "confirmationTotal": "Total comandă",
+    "confirmationEmail": "Confirmarea a fost trimisă la"
   },
   "about": {
     "title": "Despre noi",

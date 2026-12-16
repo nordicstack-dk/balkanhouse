@@ -1,6 +1,9 @@
 import { OrderPlacedTracker } from '@/components/analytics/OrderPlacedTracker'
 import { ORDER_STATUS } from '@/lib/contracts'
+import { maskEmail } from '@/lib/log'
 import { verifyPaymentOnReturn } from '@/lib/orders/verify-payment-return'
+import { formatPriceDkk } from '@/lib/pricing'
+import type { Order } from '@/payload-types'
 import { getPayloadClient } from '@/lib/payload'
 import { getTranslations, setRequestLocale } from 'next-intl/server'
 import { after } from 'next/server'
@@ -28,6 +31,7 @@ export default async function CheckoutConfirmationPage({ params, searchParams }:
   // exist, so the customer sees the neutral received view (without analytics).
   let lookup: 'found' | 'not_found' | 'unknown' = 'not_found'
   let paymentVerified = false
+  let foundOrder: Order | null = null
 
   if (orderNumber) {
     // Verify the charge with Frisbii and mark the order paid on return. This is
@@ -62,6 +66,7 @@ export default async function CheckoutConfirmationPage({ params, searchParams }:
       ])
       if (verification) {
         lookup = verification.order ? 'found' : 'not_found'
+        foundOrder = verification.order
         paymentVerified =
           verification.applied || verification.order?.status === ORDER_STATUS.PAID
       }
@@ -116,6 +121,21 @@ export default async function CheckoutConfirmationPage({ params, searchParams }:
           <span className="text-text-muted">{t('orderNumber')}: </span>
           <strong className="font-semibold tracking-wide">{orderNumber}</strong>
         </p>
+      )}
+      {/* The authoritative, server-priced total and where the email went
+          (audit item 9). The address is masked: the page is reachable by
+          anyone who has the order number. */}
+      {foundOrder && (
+        <dl className="bh-nums mt-3 space-y-1 text-sm text-text">
+          <div>
+            <dt className="inline text-text-muted">{t('confirmationTotal')}: </dt>
+            <dd className="inline font-semibold">{formatPriceDkk(foundOrder.totalDkk)}</dd>
+          </div>
+          <div>
+            <dt className="inline text-text-muted">{t('confirmationEmail')}: </dt>
+            <dd className="inline">{maskEmail(foundOrder.customerEmail)}</dd>
+          </div>
+        </dl>
       )}
       <Link
         href="/shop"

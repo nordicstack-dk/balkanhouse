@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl'
 
 import { Link } from '@/i18n/navigation'
 import { applyPromo, formatPriceDkk } from '@/lib/pricing'
-import { cartSubtotal } from '@/lib/cart'
+import { cartSubtotal, MAX_CART_QUANTITY } from '@/lib/cart'
 import { useCart } from '@/components/cart/CartProvider'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { WovenMark } from '@/components/ui/WovenMark'
@@ -131,6 +131,7 @@ export function CartView() {
                   id={`qty-${item.productId}`}
                   type="number"
                   min={1}
+                  max={MAX_CART_QUANTITY}
                   value={item.quantity}
                   onChange={(e) =>
                     updateQuantity(item.productId, parseInt(e.target.value, 10) || 1)
@@ -140,6 +141,7 @@ export function CartView() {
                 <button
                   type="button"
                   onClick={() => updateQuantity(item.productId, item.quantity + 1)}
+                  disabled={item.quantity >= MAX_CART_QUANTITY}
                   className={qtyButtonClassName}
                   aria-label={t('increaseQuantity')}
                 >

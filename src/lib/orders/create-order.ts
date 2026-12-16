@@ -2,11 +2,11 @@ import { after } from 'next/server'
 
 import {
   ORDER_STATUS,
-  SHIPPING_METHOD,
   STOCK_STATUS,
   isPublishedStock,
   type ShippingMethod,
 } from '@/lib/contracts'
+import { customerFillInUpdate, validateCheckoutInput } from '@/lib/orders/checkout-input'
 import type { CartItem } from '@/lib/cart'
 import { sendOrderReceived } from '@/lib/email/send-order-email'
 import { createLogger, maskEmail } from '@/lib/log'
@@ -18,7 +18,7 @@ import { getActivePromotions } from '@/lib/storefront'
 import { getPromoPercentForProduct } from '@/lib/promotions'
 import { routing } from '@/i18n/routing'
 import type { Payload } from 'payload'
-import type { Customer, Order } from '@/payload-types'
+import type { Customer, Order, Promotion } from '@/payload-types'
 
 const log = createLogger('checkout')
 
@@ -54,9 +54,30 @@ export type CreateOrderInput = {
   locale?: string
 }
 
+export type CreatedOrderLine = {
+  productId: number
+  productName: string
+  quantity: number
+  unitPriceDkk: number
+  lineTotalDkk: number
+}
+
 export type CreateOrderResult =
-  | { ok: true; orderNumber: string; orderId: number }
+  | {
+      ok: true
+      orderNumber: string
+      orderId: number
+      /** Authoritative total, priced on the server (audit item 9). */
+      totalDkk: number
+      lineItems: CreatedOrderLine[]
+    }
   | { ok: false; error: string }
+
+/** Injection points for tests; production uses the real Payload client and promotions. */
+export type CreateOrderDeps = {
+  payload?: Payload
+  getPromotions?: () => Promise<Promotion[]>
+}
 
 /**
  * Rebuilds line items from the database instead of trusting the client cart.
@@ -65,8 +86,11 @@ export type CreateOrderResult =
  * localStorage values never reach an order. Returns null if any product no
  * longer exists, is unpublished (empty stock status), or is out of stock.
  */
-async function buildVerifiedLineItems(items: CartItem[]) {
-  const payload = await getPayloadClient()
+async function buildVerifiedLineItems(
+  payload: Payload,
+  items: { productId: number; quantity: number }[],
+  getPromotions: () => Promise<Promotion[]>,
+) {
   const ids = items.map((item) => item.productId)
 
   const [productsResult, promotions] = await Promise.all([
@@ -76,7 +100,7 @@ async function buildVerifiedLineItems(items: CartItem[]) {
       limit: ids.length,
       depth: 0,
     }),
-    getActivePromotions(),
+    getPromotions(),
   ])
   const productsById = new Map(productsResult.docs.map((p) => [p.id, p]))
 
@@ -93,14 +117,16 @@ async function buildVerifiedLineItems(items: CartItem[]) {
       return null
     }
 
-    const quantity = Math.max(1, Math.floor(Number(item.quantity) || 1))
+    // Already validated as an integer 1..99 (validateCheckoutInput).
+    const quantity = item.quantity
     const promoPercent = getPromoPercentForProduct(product.id, promotions)
     const unitPriceDkk = applyPromo(product.priceDkk, promoPercent)
 
     lineItems.push({
       product: product.id,
       sku: product.sku,
-      productName: item.title || product.title,
+      // Always the catalogue title: the client cart's title is not trusted (item 12).
+      productName: product.title,
       unit: product.unit,
       unitPriceDkk,
       quantity,
@@ -148,7 +174,23 @@ async function upsertCustomer(
 
   const current = existing.docs[0]
   if (current) {
-    await payload.update({ collection: 'customers', id: current.id, data: fields })
+    // Anonymous checkout must not overwrite a customer it merely found by
+    // email (audit item 11): only blank fields are filled in.
+    const fillIn = customerFillInUpdate(current as never, {
+      firstName: data.firstName,
+      lastName: data.lastName,
+      phone: data.phone,
+      newsletterOptIn: data.newsletterOptIn,
+      privacyConsentAt: data.privacyConsentAt,
+      address: data.address,
+    })
+    if (fillIn) {
+      await payload.update({
+        collection: 'customers',
+        id: current.id,
+        data: fillIn as Partial<Customer>,
+      })
+    }
     return current.id
   }
 
@@ -156,69 +198,41 @@ async function upsertCustomer(
   return created.id
 }
 
-export async function createOrder(input: CreateOrderInput): Promise<CreateOrderResult> {
-  const { customer, items } = input
-  const locale = ROUTING_LOCALES.includes(input.locale as string)
-    ? (input.locale as string)
-    : DEFAULT_LOCALE
+export async function createOrder(
+  input: CreateOrderInput,
+  deps: CreateOrderDeps = {},
+): Promise<CreateOrderResult> {
+  const locale =
+    typeof input?.locale === 'string' && ROUTING_LOCALES.includes(input.locale)
+      ? input.locale
+      : DEFAULT_LOCALE
+
+  // Validate the whole input shape first (audit item 12): the server action
+  // receives whatever the client sends.
+  const validation = validateCheckoutInput(input?.customer, input?.items)
+  if (!validation.ok) {
+    log.warn('order rejected', { reason: validation.error })
+    return { ok: false, error: validation.error }
+  }
+  const valid = validation.value
+  const { firstName, lastName, email, phone, shippingMethod } = valid
+  const customerAddress: (CustomerAddressInput & { country: string }) | undefined = valid.address
+    ? { ...valid.address, country: DELIVERY_COUNTRY }
+    : undefined
 
   log.info('order requested', {
-    itemCount: items.length,
-    shippingMethod: customer?.shippingMethod,
+    itemCount: valid.items.length,
+    shippingMethod,
     locale,
   })
 
-  if (!items.length) {
-    log.warn('order rejected', { reason: 'empty_cart' })
-    return { ok: false, error: 'empty_cart' }
-  }
-
-  const firstName = customer.firstName.trim()
-  const lastName = customer.lastName.trim()
-  const email = customer.email.trim().toLowerCase()
-  const phone = customer.phone.trim()
-
-  if (!firstName || !lastName || !email || !phone) {
-    log.warn('order rejected', { reason: 'missing_fields' })
-    return { ok: false, error: 'missing_fields' }
-  }
-
-  if (!customer.privacyConsent) {
-    log.warn('order rejected', { reason: 'privacy_consent_required' })
-    return { ok: false, error: 'privacy_consent_required' }
-  }
-
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    log.warn('order rejected', { reason: 'invalid_email', email: maskEmail(email) })
-    return { ok: false, error: 'invalid_email' }
-  }
-
-  const shippingMethod = customer.shippingMethod
-  if (shippingMethod !== SHIPPING_METHOD.PICKUP && shippingMethod !== SHIPPING_METHOD.DELIVERY) {
-    log.warn('order rejected', { reason: 'missing_fields', shippingMethod })
-    return { ok: false, error: 'missing_fields' }
-  }
-
-  let customerAddress:
-    | (CustomerAddressInput & {
-        country: string
-      })
-    | undefined
-  if (shippingMethod === SHIPPING_METHOD.DELIVERY) {
-    const street = customer.address?.street.trim() ?? ''
-    const city = customer.address?.city.trim() ?? ''
-    const postalCode = customer.address?.postalCode.trim() ?? ''
-
-    if (!street || !city || !postalCode) {
-      log.warn('order rejected', { reason: 'missing_address' })
-      return { ok: false, error: 'missing_address' }
-    }
-
-    customerAddress = { street, city, postalCode, country: DELIVERY_COUNTRY }
-  }
-
   try {
-    const lineItems = await buildVerifiedLineItems(items)
+    const payload = deps.payload ?? (await getPayloadClient())
+    const lineItems = await buildVerifiedLineItems(
+      payload,
+      valid.items,
+      deps.getPromotions ?? getActivePromotions,
+    )
     if (!lineItems) {
       log.warn('order rejected', { reason: 'unavailable_products', email: maskEmail(email) })
       return { ok: false, error: 'unavailable_products' }
@@ -226,8 +240,6 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
 
     const shippingCostDkk = 0
     const { subtotalDkk, totalDkk } = computeOrderTotals({ lineItems, shippingCostDkk })
-
-    const payload = await getPayloadClient()
 
     // Best-effort customer link (audit F29): never fails checkout — the order
     // keeps its own snapshot fields regardless of whether the customer write works.
@@ -239,7 +251,7 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
         email,
         phone,
         address: customerAddress,
-        newsletterOptIn: Boolean(customer.newsletterOptIn),
+        newsletterOptIn: valid.newsletterOptIn,
         privacyConsentAt: new Date().toISOString(),
       })
     } catch (err) {
@@ -256,10 +268,7 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
       customerPhone: phone,
       customerEmail: email,
       ...(customerId ? { customer: customerId } : {}),
-      pickupNotes:
-        shippingMethod === SHIPPING_METHOD.PICKUP
-          ? customer.pickupNotes?.trim() || undefined
-          : undefined,
+      pickupNotes: valid.pickupNotes,
       customerAddress,
       shippingMethod,
       lineItems,
@@ -328,7 +337,19 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
       void dispatchOrderEmail()
     }
 
-    return { ok: true, orderNumber: order.orderNumber, orderId: order.id }
+    return {
+      ok: true,
+      orderNumber: order.orderNumber,
+      orderId: order.id,
+      totalDkk,
+      lineItems: lineItems.map((line) => ({
+        productId: line.product,
+        productName: line.productName,
+        quantity: line.quantity,
+        unitPriceDkk: line.unitPriceDkk,
+        lineTotalDkk: line.lineTotalDkk,
+      })),
+    }
   } catch (err) {
     log.error('order creation failed', { email: maskEmail(email), err })
     return { ok: false, error: 'server_error' }

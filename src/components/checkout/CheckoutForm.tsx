@@ -36,6 +36,11 @@ export function CheckoutForm() {
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [redirecting, setRedirecting] = useState(false)
+  // Set when the server priced the order differently from the cart snapshot
+  // (audit item 9): shown before moving on to the confirmation page.
+  const [priceUpdate, setPriceUpdate] = useState<{ orderNumber: string; totalDkk: number } | null>(
+    null,
+  )
 
   if (!hydrated) {
     return (
@@ -54,6 +59,29 @@ export function CheckoutForm() {
           <Skeleton className="h-4 w-full" />
           <Skeleton className="h-6 w-full" />
         </div>
+      </div>
+    )
+  }
+
+  if (priceUpdate) {
+    return (
+      <div className="rounded-core bg-paper p-8 text-center ring-1 ring-line/60" role="status">
+        <h2 className="text-lg font-semibold text-text">{t('priceUpdatedTitle')}</h2>
+        <p className="mx-auto mt-3 max-w-md text-text-muted">
+          {t('priceUpdatedMessage', { total: formatPriceDkk(priceUpdate.totalDkk) })}
+        </p>
+        <button
+          type="button"
+          onClick={() => {
+            setRedirecting(true)
+            router.push(
+              `/checkout/confirmation?order=${encodeURIComponent(priceUpdate.orderNumber)}`,
+            )
+          }}
+          className="mt-6 inline-flex items-center justify-center rounded-full bg-burgundy px-7 py-3 font-semibold text-cream shadow-soft transition-all duration-500 ease-glide hover:bg-burgundy-dark hover:shadow-lift"
+        >
+          {t('priceUpdatedContinue')}
+        </button>
       </div>
     )
   }
@@ -119,11 +147,20 @@ export function CheckoutForm() {
         missing_address: t('errors.missing_address'),
         invalid_email: t('errors.invalid_email'),
         privacy_consent_required: t('errors.privacy_consent_required'),
+        invalid_input: t('errors.invalid_input'),
         unavailable_products: t('errors.unavailable_products'),
         server_error: t('errors.server_error'),
       }
       setError(errorMessages[result.error] ?? t('errors.server_error'))
       setSubmitting(false)
+      return
+    }
+
+    // The order is placed. If the server's total differs from what the cart
+    // showed (a promotion ended, a price changed), say so before redirecting.
+    if (Math.abs(result.totalDkk - subtotal) >= 0.005) {
+      clearCart()
+      setPriceUpdate({ orderNumber: result.orderNumber, totalDkk: result.totalDkk })
       return
     }
 
@@ -367,7 +404,9 @@ export function CheckoutForm() {
 
         <button
           type="submit"
-          disabled={submitting || !privacyConsent}
+          // Not disabled until consent is ticked: native `required` validation
+          // then points the customer at the box (audit item 37).
+          disabled={submitting}
           className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-burgundy py-3.5 font-semibold text-cream shadow-soft transition-all duration-500 ease-glide hover:bg-burgundy-dark hover:shadow-lift active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:shadow-soft disabled:active:scale-100"
         >
           {submitting && <Spinner className="h-4 w-4" />}

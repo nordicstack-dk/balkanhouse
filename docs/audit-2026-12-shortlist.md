@@ -149,7 +149,8 @@ Verdict key: **Confirmed** = the claim holds as written. **Partly confirmed** = 
     - Keep `createOrder` on the per-request filter.
     - Batch 4.
 
-- [ ] 9. The customer never sees the authoritative total before the payment email, and the confirmation page shows no amount
+- [x] 9. The customer never sees the authoritative total before the payment email, and the confirmation page shows no amount
+  - **Fixed in batch 3**, `createOrder` returns `totalDkk` and the line items; the form shows a "price updated: X kr" notice before redirecting when it differs from the cart; the confirmation page shows the total and the masked email for an existing order.
   - **Verdict:** Confirmed.
   - **Severity:** Medium (keep).
   - **Evidence:**
@@ -179,7 +180,8 @@ Verdict key: **Confirmed** = the claim holds as written. **Partly confirmed** = 
 
 ## B. Security
 
-- [ ] 11. Anonymous checkout overwrites an existing customer found by email
+- [x] 11. Anonymous checkout overwrites an existing customer found by email
+  - **Fixed in batch 3**, an existing customer found by email is never overwritten: only blank fields are filled, the newsletter flag can only be set to true, the first consent time is kept (`customerFillInUpdate`).
   - **Verdict:** Confirmed.
   - **Severity:** High (keep).
   - **Evidence:** `create-order.ts:132-152` finds by email and `payload.update`s name, phone, `newsletterOptIn` (including to `false`), `privacyConsentAt`, and address when one is given. No ownership check exists.
@@ -191,7 +193,8 @@ Verdict key: **Confirmed** = the claim holds as written. **Partly confirmed** = 
     - The order keeps its own snapshot, so nothing is lost.
     - Batch 3.
 
-- [ ] 12. No input limits at checkout
+- [x] 12. No input limits at checkout
+  - **Fixed in batch 3**, `validateCheckoutInput` checks shape and sizes before any string call (`invalid_input`), quantities are integers 1–99, at most 50 products, duplicates merged, names ≤ 100 and address/notes ≤ 500 characters, catalogue title always used; the cart clamps to 99 too.
   - **Verdict:** Confirmed.
   - **Severity:** Medium (keep).
   - **Evidence:**
@@ -556,7 +559,8 @@ Verdict key: **Confirmed** = the claim holds as written. **Partly confirmed** = 
     - Show categories as a horizontal chip row or a `<select>` below `md`.
     - Batch 8b.
 
-- [ ] 37. Checkout submit is disabled with no explanation until consent is ticked; the cart button says "Trimite comanda" but only navigates
+- [x] 37. Checkout submit is disabled with no explanation until consent is ticked; the cart button says "Trimite comanda" but only navigates
+  - **Fixed in batch 3**, the submit button is no longer disabled until consent (native `required` points at the box); `cart.submitOrder` now reads "Continuă spre finalizare" / "Gå til checkout" / "Continue to checkout".
   - **Verdict:** Confirmed.
   - **Severity:** Medium (keep).
   - **Evidence:**

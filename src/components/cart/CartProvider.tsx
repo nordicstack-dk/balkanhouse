@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 
 import { trackAddToCart } from '@/lib/analytics/client'
-import { CART_STORAGE_KEY, type CartItem, cartItemCount } from '@/lib/cart'
+import { CART_STORAGE_KEY, type CartItem, cartItemCount, clampCartQuantity } from '@/lib/cart'
 
 type CartContextValue = {
   items: CartItem[]
@@ -23,7 +23,9 @@ function readCart(): CartItem[] {
     const raw = localStorage.getItem(CART_STORAGE_KEY)
     if (!raw) return []
     const parsed = JSON.parse(raw) as CartItem[]
-    return Array.isArray(parsed) ? parsed : []
+    return Array.isArray(parsed)
+      ? parsed.map((item) => ({ ...item, quantity: clampCartQuantity(Number(item.quantity)) }))
+      : []
   } catch {
     return []
   }
@@ -57,11 +59,11 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         if (existing) {
           return prev.map((i) =>
             i.productId === item.productId
-              ? { ...i, quantity: i.quantity + quantity }
+              ? { ...i, quantity: clampCartQuantity(i.quantity + quantity) }
               : i,
           )
         }
-        return [...prev, { ...item, quantity }]
+        return [...prev, { ...item, quantity: clampCartQuantity(quantity) }]
       })
     },
     [],
@@ -73,7 +75,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       return
     }
     setItems((prev) =>
-      prev.map((i) => (i.productId === productId ? { ...i, quantity } : i)),
+      prev.map((i) =>
+        i.productId === productId ? { ...i, quantity: clampCartQuantity(quantity) } : i,
+      ),
     )
   }, [])
 
