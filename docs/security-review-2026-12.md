@@ -13,6 +13,7 @@ Branch `claude/production-security-review-9704ec`. It builds on the earlier audi
    - Node.js version **22.x or 24.x** (Payload 3.97 requires `^22.23.5 || ^24.22.3`).
    - `PAYLOAD_SECRET` must be at least 32 random characters in Production and Preview, and not the `.env.example` placeholder. The build now fails otherwise. Changing it logs every admin out.
    - `NEXT_PUBLIC_SERVER_URL` must be set (Production and Preview, build and runtime) to the domain you use for the admin. The admin only accepts its cookie from that host, its www/non-www twin and the Vercel-provided URLs.
+   - **Vercel BotID on checkout** needs two project settings, both on by default: OIDC (Settings → Security) and "Automatically expose System Environment Variables". Optionally turn on BotID Deep Analysis under Firewall → Rules (paid feature). After deploying, place one test order to confirm checkout still works; if real customers are ever refused, set `BOTID_DISABLED=1` and redeploy.
    - Optional: `BLOB_PUBLIC_HOST` set to your Blob store host (the host part of any product image URL, like `abcd1234.public.blob.vercel-storage.com`). Product images and the CSP then accept only your store instead of every Vercel Blob store. If it is unset, images still work as before.
 
 ## What was found
@@ -54,7 +55,7 @@ All run on the merged branch in a short-path worktree against local Postgres:
 |---|---|
 | Typecheck | passes |
 | Lint | 0 errors, 4 warnings (new React Compiler rules on existing admin and cart components) |
-| Unit tests | 430 / 430 after the follow-up (192 before this review) |
+| Unit tests | 437 / 437 after the follow-ups (192 before this review) |
 | Database tests | 24 / 24 (2 before) |
 | End-to-end tests | 5 / 5 (could not run at all before) |
 | Production build | passes |
@@ -70,7 +71,7 @@ The end-to-end suite needed repairs to run at all: the database guard refused Pl
 - **Needs WAF rules (your Vercel account):**
   - per-IP rate limit on `POST /api/users/login`, `/api/users/forgot-password`, `/api/users/reset-password` (lockout can still be abused to keep the owner out);
   - per-IP rate limit on the checkout Server Action, `/api/analytics/collect` and `/*/checkout/confirmation`.
-- **Checkout validation choices.** Names reject digits, `@`, links, `&` and brackets. Street and city reject links, `:` and runs of 8+ digits. A text with no link and no digits can still pass; a captcha (Turnstile) and a per-recipient email limit would close it.
+- **Checkout validation choices.** Names reject digits, `@`, links, `&` and brackets. Street and city reject links, `:` and runs of 8+ digits. A text with no link and no digits can still pass. Vercel BotID now refuses automated checkouts (follow-up); a per-recipient email limit would close the rest. BotID cannot be tested off Vercel: locally the check is skipped, and if BotID itself errors the order goes through and the error is logged.
 - **Lockout values** of 10 attempts / 5 minutes need your OK.
 - **Media list** stays public (`/api/media`), as before.
 - **Preview deployments.** Give them their own Neon branch and secrets, and keep Deployment Protection on; an empty preview database lets anyone register the first admin.
