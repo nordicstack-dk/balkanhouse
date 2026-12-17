@@ -1,0 +1,59 @@
+/**
+ * Child process for tests/helpers/storefrontSeed.ts: creates or deletes the
+ * products the storefront e2e tests shop for, and deletes the orders and
+ * customers those tests create. Refuses unless the test-database guard ran in
+ * the parent (REAL_DATABASE_URL_BEFORE_TESTS is set) and DATABASE_URL differs
+ * from it, like seed-user.run.ts.
+ */
+import { getPayload } from 'payload'
+
+const action = process.argv[2]
+const prefix = process.env.E2E_SKU_PREFIX
+const shopperEmail = process.env.E2E_SHOPPER_EMAIL
+const db = process.env.DATABASE_URL
+
+if (!prefix || !/^E2E-[A-Z0-9]+$/.test(prefix) || !shopperEmail?.endsWith('@example.invalid')) {
+  throw new Error('storefront-seed: missing or unexpected E2E_* env')
+}
+if (process.env.REAL_DATABASE_URL_BEFORE_TESTS === undefined || db === process.env.REAL_DATABASE_URL_BEFORE_TESTS) {
+  throw new Error('storefront-seed: refusing to run outside the test-database guard')
+}
+
+const { default: config } = await import('../../src/payload.config.js')
+const payload = await getPayload({ config })
+const context = { skipStorefrontRevalidate: true, skipSkuImageAutoLink: true }
+
+// Orders reference products and customers, so they go first.
+const orders = await payload.find({
+  collection: 'orders',
+  where: { customerEmail: { equals: shopperEmail } },
+  limit: 100,
+  depth: 0,
+})
+for (const order of orders.docs) {
+  await payload.delete({ collection: 'order-emails', where: { order: { equals: order.id } }, context })
+  await payload.delete({ collection: 'payment-events', where: { order: { equals: order.id } }, context })
+  await payload.delete({ collection: 'orders', id: order.id, context })
+}
+await payload.delete({ collection: 'customers', where: { email: { equals: shopperEmail } }, context })
+await payload.delete({ collection: 'products', where: { sku: { like: 'E2E-' } }, context })
+
+if (action === 'seed') {
+  const products = [
+    { suffix: 'ZACUSCA', ro: 'Zacuscă de test', da: 'Test-zacuscă', en: 'Test zacusca', price: 25.5, stock: 'in' },
+    { suffix: 'SOLDOUT', ro: 'Magiun epuizat de test', da: 'Udsolgt testmagiun', en: 'Sold-out test magiun', price: 30, stock: 'out' },
+    { suffix: 'HIDDEN', ro: 'Produs ascuns de test', da: 'Skjult testvare', en: 'Hidden test product', price: 40, stock: 'hidden' },
+  ] as const
+  for (const p of products) {
+    const doc = await payload.create({
+      collection: 'products',
+      locale: 'ro',
+      context,
+      data: { sku: `${prefix}-${p.suffix}`, title: p.ro, priceDkk: p.price, unit: 'piece', stockStatus: p.stock },
+    })
+    for (const locale of ['da', 'en'] as const) {
+      await payload.update({ collection: 'products', id: doc.id, locale, context, data: { title: p[locale] } })
+    }
+  }
+}
+process.exit(0)
