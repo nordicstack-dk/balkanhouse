@@ -57,13 +57,15 @@ All run on the merged branch in a short-path worktree against local Postgres:
 | Lint | 0 errors, 4 warnings (new React Compiler rules on existing admin and cart components) |
 | Unit tests | 437 / 437 after the follow-ups (192 before this review) |
 | Database tests | 24 / 24 (2 before) |
-| End-to-end tests | 5 / 5 (could not run at all before) |
+| End-to-end tests | 14 / 14 after the follow-ups (could not run at all before) |
 | Production build | passes |
 | `pnpm audit --prod` | 3 advisories (153 before, 8 critical) |
 
 Before the second round of fixes, a local production server was also smoke-tested: pages, 404s, security headers, anonymous 403s, the password policy, the cross-origin cookie refusal, and PNG accepted / SVG refused.
 
 The end-to-end suite needed repairs to run at all: the database guard refused Playwright workers, the admin seed could not import the Payload config inside Playwright, and selectors came from the Payload template. It also gained a check that the Statistics view stays closed without a session. Set `PLAYWRIGHT_CHANNEL=chrome` on machines where Playwright's own Chromium does not start.
+
+A follow-up added `tests/e2e/storefront.e2e.spec.ts`: nine customer flows in a real browser against products seeded per run (and removed afterwards) in the test database. They cover the language redirect, search (diacritics, hidden products), sold-out and hidden product pages, the language switcher, the cart across a reload, a checkout refused for a link in the name, a full pickup order through to the confirmation page with the masked email, and the confirmation page refusing unknown or malformed order numbers. The whole e2e suite passed three runs in a row.
 
 ## Remaining risks and decisions for you
 
@@ -84,7 +86,7 @@ The end-to-end suite needed repairs to run at all: the database guard refused Pl
 
 The main `.env` is production, so tests refuse it. A setup that works on this machine without Docker:
 
-- `node C:\bhpg\start.mjs` starts a local Postgres (`embedded-postgres`) on port 54329.
+- `node C:\bhpg\start.mjs` starts a local Postgres (`embedded-postgres`) on port 54329. Test databases must be UTF-8; on Windows the cluster default is WIN1252, which cannot store Romanian letters, so the script creates them as UTF-8.
 - Copy `C:\bhpg\test.env.local` into the checkout; it points `TEST_DATABASE_URL` at that database.
 - Run Vitest from a short path such as `C:\bhqa`; it does not start under `.claude\worktrees` because of Windows path length.
 - For e2e, put `C:\bhpg\bin` (a pnpm shim) on PATH and set `PLAYWRIGHT_CHANNEL=chrome`.
