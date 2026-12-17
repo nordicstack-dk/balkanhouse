@@ -12,7 +12,7 @@ const prefix = process.env.E2E_SKU_PREFIX
 const shopperEmail = process.env.E2E_SHOPPER_EMAIL
 const db = process.env.DATABASE_URL
 
-if (!prefix || !/^E2E-[A-Z0-9]+$/.test(prefix) || !shopperEmail?.endsWith('@example.invalid')) {
+if (!prefix || !/^E2E-[A-Z0-9]+$/.test(prefix) || !/^e2e-shopper-[a-z0-9]+@example\.invalid$/.test(shopperEmail ?? '')) {
   throw new Error('storefront-seed: missing or unexpected E2E_* env')
 }
 if (process.env.REAL_DATABASE_URL_BEFORE_TESTS === undefined || db === process.env.REAL_DATABASE_URL_BEFORE_TESTS) {
@@ -36,7 +36,14 @@ for (const order of orders.docs) {
   await payload.delete({ collection: 'orders', id: order.id, context })
 }
 await payload.delete({ collection: 'customers', where: { email: { equals: shopperEmail } }, context })
-await payload.delete({ collection: 'products', where: { sku: { like: 'E2E-' } }, context })
+// This run's products, plus any an earlier crashed run left behind over an hour ago.
+await payload.delete({ collection: 'products', where: { sku: { like: `${prefix}-` } }, context })
+const stale = new Date(Date.now() - 60 * 60 * 1000).toISOString()
+await payload.delete({
+  collection: 'products',
+  where: { and: [{ sku: { like: 'E2E-' } }, { createdAt: { less_than: stale } }] },
+  context,
+})
 
 if (action === 'seed') {
   const products = [

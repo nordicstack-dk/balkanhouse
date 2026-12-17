@@ -36,14 +36,29 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], channel: process.env.PLAYWRIGHT_CHANNEL || 'chromium' },
     },
   ],
-  webServer: {
-    command: 'pnpm dev',
-    // Never reuse a server someone started against another database.
-    reuseExistingServer: false,
-    url: 'http://localhost:3000',
-    env: {
-      DATABASE_URL: process.env.DATABASE_URL ?? '',
-      PAYLOAD_DISABLE_DB_PUSH: process.env.PAYLOAD_DISABLE_DB_PUSH ?? 'true',
+  webServer: [
+    {
+      // Local stand-in for the Frisbii payment API (tests/helpers/frisbii-mock.mjs).
+      command: 'node tests/helpers/frisbii-mock.mjs',
+      reuseExistingServer: false,
+      url: 'http://127.0.0.1:3999/health',
     },
-  },
+    {
+      command: 'pnpm dev',
+      // Never reuse a server someone started against another database.
+      reuseExistingServer: false,
+      url: 'http://localhost:3000',
+      env: {
+        DATABASE_URL: process.env.DATABASE_URL ?? '',
+        PAYLOAD_DISABLE_DB_PUSH: process.env.PAYLOAD_DISABLE_DB_PUSH ?? 'true',
+        // Payments go to the local stand-in above, never to Frisbii, whatever
+        // keys the developer's .env holds. The key is a dummy.
+        FLATPAY_API_KEY: 'e2e-dummy-key',
+        FLATPAY_API_BASE_URL: 'http://127.0.0.1:3999/api',
+        FLATPAY_CHECKOUT_API_BASE_URL: 'http://127.0.0.1:3999/checkout',
+        // No real emails from e2e runs, whatever the developer's .env holds.
+        RESEND_API_KEY: '',
+      },
+    },
+  ],
 })

@@ -22,14 +22,14 @@ const runner = path.join(path.dirname(fileURLToPath(import.meta.url)), 'seed-use
  * inherits DATABASE_URL, which playwright.config.ts already switched to the
  * test database; the password travels in the environment, not in argv.
  */
-function run(action: 'seed' | 'cleanup'): void {
+function run(action: 'seed' | 'cleanup', user: { email: string; password: string } = testUser): void {
   const { NODE_OPTIONS: _drop, ...env } = process.env
   execFileSync(process.execPath, ['--import', 'tsx/esm', runner, action], {
     env: {
       ...env,
       NODE_OPTIONS: '--no-deprecation',
-      E2E_USER_EMAIL: testUser.email,
-      E2E_USER_PASSWORD: testUser.password,
+      E2E_USER_EMAIL: user.email,
+      E2E_USER_PASSWORD: user.password,
     },
     stdio: 'inherit',
   })
@@ -43,4 +43,13 @@ export async function seedTestUser(): Promise<void> {
 /** Cleans up test user after tests. */
 export async function cleanupTestUser(): Promise<void> {
   run('cleanup')
+}
+
+/**
+ * A separate throwaway admin for one spec, so specs in parallel workers do not
+ * delete each other's login. `name` must be a short lowercase word.
+ */
+export function createAdminUser(name: string) {
+  const user = { email: `e2e-${name}@example.invalid`, password: randomBytes(24).toString('base64url') }
+  return { ...user, seed: () => run('seed', user), cleanup: () => run('cleanup', user) }
 }

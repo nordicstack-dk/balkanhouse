@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
-import { cleanupStorefront, seedStorefront, shop } from '../helpers/storefrontSeed'
+import { createShop } from '../helpers/storefrontSeed'
 
 /**
  * Customer flows in a real browser, against products seeded into the test
@@ -13,8 +13,10 @@ const productUrl = (locale: string, sku: string) => `${base}/${locale}/produs/${
 
 test.describe.configure({ mode: 'serial' })
 
-test.beforeAll(() => seedStorefront())
-test.afterAll(() => cleanupStorefront())
+const shop = createShop()
+
+test.beforeAll(() => shop.seed())
+test.afterAll(() => shop.cleanup())
 
 async function addInStockProductToCart(page: Page) {
   await page.goto(productUrl('ro', shop.inStock.sku))
@@ -119,7 +121,7 @@ test.describe('Storefront', () => {
     await expect(page.getByText(/BH-[0-9A-Z]{6,12}-[0-9A-Z]{1,8}/).first()).toBeVisible()
     await expect(page.getByText(/25,50/).first()).toBeVisible()
     // The address is masked on the page; the full address never appears.
-    await expect(page.getByText('e***@example.invalid')).toBeVisible()
+    await expect(page.getByText(shop.maskedEmail)).toBeVisible()
     await expect(page.getByText(shop.shopperEmail)).toHaveCount(0)
 
     // The cart is emptied once the order is placed.
