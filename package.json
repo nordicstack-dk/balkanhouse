@@ -51,7 +51,7 @@
     "payload": "3.97.0",
     "react": "19.2.9",
     "react-dom": "19.2.9",
-    "resend": "^6.17.2",
+    "resend": "^6.44.0",
     "sharp": "0.35.6",
     "svix": "^1.97.0",
     "xlsx": "file:vendor/xlsx-0.20.3.tgz"
