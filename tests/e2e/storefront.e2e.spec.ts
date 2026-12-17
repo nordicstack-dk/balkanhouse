@@ -65,8 +65,10 @@ test.describe('Storefront', () => {
     await expect(page.getByText(shop.soldOut.ro).first()).toBeVisible()
 
     await page.goto(`${base}/ro/shop?q=${encodeURIComponent('produs ascuns de test')}`)
-    await expect(page.getByText('Nu am găsit produse.')).toBeVisible()
-    await expect(page.getByText(shop.hidden.ro)).toHaveCount(0)
+    await expect(page.locator('#main').getByText('Nu am găsit produse.')).toBeVisible()
+    // The page repeats the query, so look for the product card, not the words.
+    await expect(page.locator(`a[href*="${encodeURIComponent(shop.hidden.sku)}"]`)).toHaveCount(0)
+    await expect(page.getByText(shop.hidden.ro, { exact: true })).toHaveCount(0)
   })
 
   test('a sold-out product cannot be added to the cart', async ({ page }) => {
