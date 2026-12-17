@@ -1,5 +1,6 @@
 'use server'
 
+import { isHumanCheckout } from '@/lib/bot-check'
 import type { CartItem } from '@/lib/cart'
 import {
   createOrder,
@@ -12,5 +13,7 @@ export async function submitCheckout(
   items: CartItem[],
   locale?: string,
 ): Promise<CreateOrderResult> {
+  // Vercel BotID: refuse automated checkouts before any order work runs.
+  if (!(await isHumanCheckout())) return { ok: false, error: 'bot_detected' }
   return createOrder({ customer, items, locale })
 }

@@ -183,6 +183,7 @@ export function CheckoutForm({
         invalid_characters: t('errors.invalid_characters'),
         unavailable_products: t('errors.unavailable_products'),
         server_error: t('errors.server_error'),
+        bot_detected: t('errors.bot_detected'),
       }
       setError(errorMessages[result.error] ?? t('errors.server_error'))
       setSubmitting(false)

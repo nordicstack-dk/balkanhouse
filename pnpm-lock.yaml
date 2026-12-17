@@ -47,6 +47,9 @@ importers:
       '@vercel/blob':
         specifier: 2.9.0
         version: 2.9.0
+      botid:
+        specifier: 1.5.15
+        version: 1.5.15(next@16.5.2(@babel/core@7.29.7)(@playwright/test@1.59.1)(@types/node@24.12.3)(react-dom@19.2.9(react@19.2.9))(react@19.2.9)(sass@1.77.4))(react@19.2.9)
       clsx:
         specifier: ^2.1.1
         version: 2.1.1
@@ -2453,6 +2456,17 @@ packages:
 
   body-scroll-lock@4.0.0-beta.0:
     resolution: {integrity: sha512-a7tP5+0Mw3YlUJcGAKUqIBkYYGlYxk2fnCasq/FUph1hadxlTRjF+gAcZksxANnaMnALjxEddmSi/H3OR8ugcQ==}
+
+  botid@1.5.15:
+    resolution: {integrity: sha512-5tbD5C1YlNQFx+bQX0Qb3knmTcv8GuMRSpcKQ7wEM2mj7JOTu+JNQXIcWo5+qrrWCdfz2VLbpSLR5TMrK3VNmw==}
+    peerDependencies:
+      next: '*'
+      react: ^18.0.0 || ^19.0.0
+    peerDependenciesMeta:
+      next:
+        optional: true
+      react:
+        optional: true
 
   brace-expansion@1.1.22:
     resolution: {integrity: sha512-CKLDTuSsN0+r1ThM0WkzzBI7dnPI6xEGfa/JnVYIK9JNBA1N1NyPwXVHor//NKD/y3sDxp764sZdLhFK7pH8XQ==}
@@ -7164,6 +7178,11 @@ snapshots:
   binary-extensions@2.3.0: {}
 
   body-scroll-lock@4.0.0-beta.0: {}
+
+  botid@1.5.15(next@16.5.2(@babel/core@7.29.7)(@playwright/test@1.59.1)(@types/node@24.12.3)(react-dom@19.2.9(react@19.2.9))(react@19.2.9)(sass@1.77.4))(react@19.2.9):
+    optionalDependencies:
+      next: 16.5.2(@babel/core@7.29.7)(@playwright/test@1.59.1)(@types/node@24.12.3)(react-dom@19.2.9(react@19.2.9))(react@19.2.9)(sass@1.77.4)
+      react: 19.2.9
 
   brace-expansion@1.1.22:
     dependencies:

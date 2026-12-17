@@ -120,6 +120,7 @@
       "privacy_consent_required": "Acceptă consimțământul privind datele personale pentru a plasa comanda.",
       "unavailable_products": "Unele produse din coș nu mai sunt disponibile. Actualizează coșul și încearcă din nou.",
       "server_error": "A apărut o eroare. Încearcă din nou.",
+      "bot_detected": "Nu am putut verifica browserul tău. Reîncarcă pagina și încearcă din nou.",
       "invalid_input": "Unele date din formular nu sunt valide (de exemplu cantități prea mari sau texte prea lungi). Verifică și încearcă din nou.",
       "invalid_name": "Te rugăm să scrii prenumele și numele doar cu litere (cratima, apostroful și spațiile sunt permise). Linkurile, adresele de email și cifrele nu sunt permise.",
       "invalid_address": "Verifică adresa de livrare: scrie doar strada, numărul, etajul și orașul. Linkurile, adresele de email, numerele de telefon și rândurile noi nu sunt permise.",
