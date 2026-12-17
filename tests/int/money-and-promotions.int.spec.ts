@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 
-import { cartSubtotal } from '@/lib/cart'
+import { cartLineOriginalTotal, cartLineTotal, cartSavings, cartSubtotal, hasPromo } from '@/lib/cart'
 import { computeLineTotalDkk, computeOrderTotals } from '@/lib/orders/order-totals'
 import { applyPromo, toOre } from '@/lib/pricing'
 import {
@@ -82,5 +82,29 @@ describe('promotion dates and choice (audit item 8)', () => {
     expect(getPromoPercentForProduct(8, [high, low])).toBe(10)
     expect(getPromoPercentForProduct(9, [high, low])).toBeNull()
     expect(sortPromotions([low, high]).map((x) => x.id)).toEqual([4, 3])
+  })
+})
+
+describe('cart promotion display', () => {
+  const salami = { productId: 2, sku: 'BH-002', title: 'Salam', quantity: 2, priceDkk: 45.9, unit: 'piece', promoPercent: 25 }
+  const water = { productId: 1, sku: 'BH-001', title: 'Apa', quantity: 3, priceDkk: 14.5, unit: 'piece', promoPercent: null }
+
+  it('shows the original and the paid line totals for a discounted line', () => {
+    expect(hasPromo(salami as never)).toBe(true)
+    expect(cartLineOriginalTotal(salami as never)).toBe(91.8)
+    expect(cartLineTotal(salami as never)).toBe(68.86)
+  })
+
+  it('shows no original price for a full-price line', () => {
+    expect(hasPromo(water as never)).toBe(false)
+    expect(hasPromo({ ...water, promoPercent: 0 } as never)).toBe(false)
+    expect(cartLineOriginalTotal(water as never)).toBe(cartLineTotal(water as never))
+  })
+
+  it('adds up the savings, and the savings plus the subtotal give the full price', () => {
+    const items = [salami, water] as never
+    expect(cartSavings(items)).toBe(22.94)
+    expect(cartSubtotal(items) + cartSavings(items)).toBeCloseTo(91.8 + 43.5, 2)
+    expect(cartSavings([water] as never)).toBe(0)
   })
 })

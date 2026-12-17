@@ -226,6 +226,8 @@
   "price": {
     "inclVat": "inkl. moms",
     "vatIncluded": "Heraf moms (25 %)",
-    "seller": "Sælger"
+    "seller": "Sælger",
+    "originalPrice": "Førpris",
+    "youSave": "Du sparer"
   }
 }

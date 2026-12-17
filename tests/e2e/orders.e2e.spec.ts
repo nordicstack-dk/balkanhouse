@@ -105,6 +105,18 @@ test.describe('Orders', () => {
     await expect(page.getByText(/-20\s?%/).first()).toBeVisible()
 
     await goToCheckout(page)
+    // The checkout summary shows the original price struck through and the saving.
+    await expect(page.locator('s', { hasText: '25,50' }).first()).toBeVisible()
+    await expect(page.getByText('Economisești')).toBeVisible()
+    await expect(page.getByText(/5,10/).first()).toBeVisible()
+
+    // So does the basket, with the discount badge on the line.
+    await page.goto(`${base}/ro/cos`)
+    await expect(page.locator('s', { hasText: '25,50' }).first()).toBeVisible()
+    await expect(page.getByText(/-20\s?%/).first()).toBeVisible()
+    await expect(page.getByText('Economisești')).toBeVisible()
+    await page.goto(`${base}/ro/checkout`)
+
     await fillContact(page)
     const orderNumber = await submitAndGetOrderNumber(page)
     await expect(page.getByText(/20,40/).first()).toBeVisible()

@@ -226,6 +226,8 @@
   "price": {
     "inclVat": "incl. VAT",
     "vatIncluded": "Of which VAT (25 %)",
-    "seller": "Seller"
+    "seller": "Seller",
+    "originalPrice": "Original price",
+    "youSave": "You save"
   }
 }

@@ -37,6 +37,27 @@ export function cartSubtotal(items: CartItem[]): number {
   )
 }
 
+/** A line's total at the promotion price (what the customer pays). */
+export function cartLineTotal(item: CartItem): number {
+  return computeLineTotalDkk(applyPromo(item.priceDkk, item.promoPercent), item.quantity)
+}
+
+/** A line's total before any promotion, shown struck through next to the paid total. */
+export function cartLineOriginalTotal(item: CartItem): number {
+  return computeLineTotalDkk(item.priceDkk, item.quantity)
+}
+
+export function hasPromo(item: CartItem): boolean {
+  return item.promoPercent != null && item.promoPercent > 0
+}
+
+/** What the promotions save across the cart; 0 when nothing is discounted. */
+export function cartSavings(items: CartItem[]): number {
+  return fromOre(
+    items.reduce((sum, item) => sum + toOre(cartLineOriginalTotal(item)) - toOre(cartLineTotal(item)), 0),
+  )
+}
+
 export function cartItemCount(items: CartItem[]): number {
   return items.reduce((sum, item) => sum + item.quantity, 0)
 }

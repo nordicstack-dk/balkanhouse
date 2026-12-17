@@ -226,6 +226,8 @@
   "price": {
     "inclVat": "TVA inclus",
     "vatIncluded": "Din care TVA (25 %)",
-    "seller": "Vânzător"
+    "seller": "Vânzător",
+    "originalPrice": "Preț inițial",
+    "youSave": "Economisești"
   }
 }

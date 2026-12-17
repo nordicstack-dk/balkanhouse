@@ -5,7 +5,15 @@ import { useTranslations } from 'next-intl'
 
 import { Link } from '@/i18n/navigation'
 import { applyPromo, formatPriceDkk } from '@/lib/pricing'
-import { cartSubtotal, MAX_CART_QUANTITY } from '@/lib/cart'
+import {
+  cartLineOriginalTotal,
+  cartLineTotal,
+  cartSavings,
+  cartSubtotal,
+  hasPromo,
+  MAX_CART_QUANTITY,
+} from '@/lib/cart'
+import { PromoBadge } from '@/components/products/PromoBadge'
 import { useCart } from '@/components/cart/CartProvider'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { WovenMark } from '@/components/ui/WovenMark'
@@ -75,12 +83,14 @@ export function CartView() {
   }
 
   const subtotal = cartSubtotal(items)
+  const savings = cartSavings(items)
 
   return (
     <div className="space-y-6">
       <ul className={`divide-y divide-line/70 ${panelClassName}`}>
         {items.map((item) => {
           const unitPrice = applyPromo(item.priceDkk, item.promoPercent)
+          const discounted = hasPromo(item)
           return (
             <li
               key={item.productId}
@@ -111,8 +121,17 @@ export function CartView() {
                 >
                   {item.title ?? item.sku}
                 </Link>
-                <p className="bh-nums text-sm text-text-muted">
-                  {formatPriceDkk(unitPrice)} × {item.quantity}
+                <p className="bh-nums flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-text-muted">
+                  {discounted && (
+                    <s className="text-text-muted/80 decoration-danger/50">
+                      <span className="sr-only">{tPrice('originalPrice')} </span>
+                      {formatPriceDkk(item.priceDkk)}
+                    </s>
+                  )}
+                  <span>
+                    {formatPriceDkk(unitPrice)} × {item.quantity}
+                  </span>
+                  {discounted && <PromoBadge percent={item.promoPercent!} />}
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -149,8 +168,14 @@ export function CartView() {
                   +
                 </button>
               </div>
-              <p className="bh-nums w-24 text-right font-semibold tracking-tight text-burgundy">
-                {formatPriceDkk(unitPrice * item.quantity)}
+              <p className="bh-nums flex w-24 flex-col items-end text-right font-semibold tracking-tight text-burgundy">
+                {discounted && (
+                  <s className="text-xs font-normal text-text-muted/80 decoration-danger/50">
+                    <span className="sr-only">{tPrice('originalPrice')} </span>
+                    {formatPriceDkk(cartLineOriginalTotal(item))}
+                  </s>
+                )}
+                <span>{formatPriceDkk(cartLineTotal(item))}</span>
               </p>
               <button
                 type="button"
@@ -165,6 +190,12 @@ export function CartView() {
       </ul>
 
       <div className={`flex flex-col items-end gap-4 p-6 ${panelClassName}`}>
+        {savings > 0 && (
+          <div className="flex w-full max-w-xs items-baseline justify-between text-sm font-medium text-success">
+            <span>{tPrice('youSave')}</span>
+            <span className="bh-nums">{formatPriceDkk(savings)}</span>
+          </div>
+        )}
         <div className="flex w-full max-w-xs items-baseline justify-between text-lg">
           <span>
             {t('subtotal')}{' '}

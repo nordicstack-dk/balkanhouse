@@ -8,8 +8,8 @@ import { submitCheckout } from '@/app/(frontend)/actions/checkout'
 import { useCart } from '@/components/cart/CartProvider'
 import { Link, useRouter } from '@/i18n/navigation'
 import { SHIPPING_METHOD, type ShippingMethod } from '@/lib/contracts'
-import { applyPromo, formatPriceDkk, fromOre, toOre } from '@/lib/pricing'
-import { cartSubtotal } from '@/lib/cart'
+import { formatPriceDkk, fromOre, toOre } from '@/lib/pricing'
+import { cartLineOriginalTotal, cartLineTotal, cartSavings, cartSubtotal, hasPromo } from '@/lib/cart'
 import { deliveryCostDkk } from '@/lib/business-info'
 import { CHECKOUT_LIMITS, NAME_MAX_LENGTH } from '@/lib/orders/checkout-input'
 import { Skeleton } from '@/components/ui/Skeleton'
@@ -132,6 +132,7 @@ export function CheckoutForm({
   }
 
   const subtotal = cartSubtotal(items)
+  const savings = cartSavings(items)
   // The server adds the same delivery price (createOrder); pickup is free.
   const shippingDkk = deliveryCostDkk(
     {
@@ -485,7 +486,6 @@ export function CheckoutForm({
         <h2 className="mb-4 text-lg font-semibold text-text">{t('orderSummary')}</h2>
         <ul className="divide-y divide-line/70">
           {items.map((item) => {
-            const unitPrice = applyPromo(item.priceDkk, item.promoPercent)
             return (
               <li key={item.productId} className="flex items-center gap-3 py-3 text-sm">
                 <span className="rounded-tag relative block h-10 w-10 shrink-0 overflow-hidden bg-paper-sunk ring-1 ring-line">
@@ -506,13 +506,25 @@ export function CheckoutForm({
                 <span className="min-w-0 flex-1 text-text">
                   {item.title} × {item.quantity}
                 </span>
-                <span className="bh-nums shrink-0 font-medium text-burgundy">
-                  {formatPriceDkk(unitPrice * item.quantity)}
+                <span className="bh-nums flex shrink-0 flex-col items-end font-medium text-burgundy">
+                  {hasPromo(item) && (
+                    <s className="text-xs font-normal text-text-muted/80 decoration-danger/50">
+                      <span className="sr-only">{tPrice('originalPrice')} </span>
+                      {formatPriceDkk(cartLineOriginalTotal(item))}
+                    </s>
+                  )}
+                  <span>{formatPriceDkk(cartLineTotal(item))}</span>
                 </span>
               </li>
             )
           })}
         </ul>
+        {savings > 0 && (
+          <div className="mt-4 flex justify-between border-t border-line pt-4 text-sm font-medium text-success">
+            <span>{tPrice('youSave')}</span>
+            <span className="bh-nums">{formatPriceDkk(savings)}</span>
+          </div>
+        )}
         {/* With a delivery price configured, a delivery order always shows the
             delivery line, also when the free-delivery threshold makes it 0 kr. */}
         {showDeliveryLine ? (
