@@ -3,6 +3,9 @@ import createMiddleware from 'next-intl/middleware'
 import { routing } from './i18n/routing'
 
 /**
+ * Next 16 proxy (formerly middleware.ts; same behaviour, now on the Node.js
+ * runtime, which is Next 16's only runtime for proxy).
+ *
  * Locale routing only. Root files (`/robots.txt`, `/sitemap.xml`,
  * `/favicon.ico`, `/icon.svg`) are no longer matched here: they are real
  * routes now (src/app/robots.ts, sitemap.ts, favicon.ico, icon.svg), and the

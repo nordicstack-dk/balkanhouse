@@ -6,7 +6,7 @@ import { routing, type Locale } from '@/i18n/routing'
 /**
  * Reject unknown locales BEFORE any locale-scoped work runs, returning a clean
  * 404. Paths like `/favicon.png` (and other bogus single-segment requests from
- * bots/static-file probes) slip past the i18n middleware and match the `[locale]`
+ * bots/static-file probes) slip past the i18n proxy (src/proxy.ts) and match the `[locale]`
  * route with locale="favicon.png". Pages render concurrently with the layout, so
  * the layout's own guard doesn't stop a page's data fetch — without this, the
  * bogus value reaches Payload and Postgres throws `invalid input value for enum

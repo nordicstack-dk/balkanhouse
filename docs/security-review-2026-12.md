@@ -14,7 +14,6 @@ Branch `claude/production-security-review-9704ec`. It builds on the earlier audi
    - `PAYLOAD_SECRET` must be at least 32 random characters in Production and Preview, and not the `.env.example` placeholder. The build now fails otherwise. Changing it logs every admin out.
    - `NEXT_PUBLIC_SERVER_URL` must be set (Production and Preview, build and runtime) to the domain you use for the admin. The admin only accepts its cookie from that host, its www/non-www twin and the Vercel-provided URLs.
    - Optional: `BLOB_PUBLIC_HOST` set to your Blob store host (the host part of any product image URL, like `abcd1234.public.blob.vercel-storage.com`). Product images and the CSP then accept only your store instead of every Vercel Blob store. If it is unset, images still work as before.
-4. **Expect** a "middleware is deprecated, use proxy" warning in the build log. It is harmless.
 
 ## What was found
 
@@ -78,7 +77,7 @@ The end-to-end suite needed repairs to run at all: the database guard refused Pl
 - **Dockerfile / docker-compose** were modernised (Node 24, non-root, Postgres) but are not used on Vercel; keep or delete them. The Dockerfile also needs `output: 'standalone'` in `next.config.ts` if you ever self-host.
 - **`AGENTS.md`.** Next 16's dev server writes this file into the project by itself. It was not committed; decide whether to commit or ignore it.
 - **Admin password reset email** never arrives because Payload has no email adapter configured; it needs the verified Resend sender.
-- **`middleware.ts` → `proxy.ts`** rename can wait.
+- **`middleware.ts` → `proxy.ts`** is done (follow-up): same locale routing, now on the Node.js runtime. Checked with a build, a production smoke test of the locale redirects and the e2e suite.
 
 ## How to rerun the suites locally
 
