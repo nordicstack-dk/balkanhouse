@@ -9,9 +9,17 @@ const base = 'http://localhost:3000'
  * change at once, as it would for the owner.
  */
 export async function adminApi(user: { email: string; password: string }) {
-  const api: APIRequestContext = await request.newContext({ baseURL: base })
-  const login = await api.post('/api/users/login', { data: user })
+  const anon = await request.newContext({ baseURL: base })
+  const login = await anon.post('/api/users/login', { data: user })
   expect(login.ok(), `e2e admin login: ${login.status()}`).toBeTruthy()
+  const { token } = (await login.json()) as { token: string }
+  await anon.dispose()
+  // The token goes in a header: Payload accepts it without the browser-only
+  // cookie and Origin checks.
+  const api: APIRequestContext = await request.newContext({
+    baseURL: base,
+    extraHTTPHeaders: { Authorization: `JWT ${token}` },
+  })
 
   async function ok<T>(res: Awaited<ReturnType<APIRequestContext['get']>>, what: string): Promise<T> {
     expect(res.ok(), `${what}: ${res.status()} ${await res.text()}`).toBeTruthy()

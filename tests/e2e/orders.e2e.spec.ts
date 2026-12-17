@@ -142,6 +142,8 @@ test.describe('Orders', () => {
     const owner = await ownerContext.newPage()
     await login({ page: owner, user: admin })
     await owner.goto(`${base}/admin/collections/orders/${order.id}`)
+    await expect(owner.getByRole('heading', { level: 1, name: orderNumber })).toBeVisible({ timeout: 30_000 })
+    await owner.getByRole('button', { name: 'Payment', exact: true }).click()
     await owner.getByRole('button', { name: 'Send payment link' }).click()
     const link = owner.getByRole('link', { name: /http:\/\/localhost:3999\/pay\// })
     await expect(link).toBeVisible({ timeout: 30_000 })
