@@ -88,7 +88,7 @@ describe('scripts/seed-admin.ts process', { timeout: 60_000 }, () => {
     const { NODE_OPTIONS: _drop, ...parent } = process.env
     return spawnSync(process.execPath, ['--import', 'tsx/esm', 'scripts/seed-admin.ts', ...args], {
       cwd: root,
-      env: { ...parent, NODE_OPTIONS: '--no-deprecation', CI: '', VERCEL: '', NODE_ENV: 'development', ...env },
+      env: { ...parent, NODE_OPTIONS: '--no-deprecation', TSX_DISABLE_CACHE: '1', CI: '', VERCEL: '', NODE_ENV: 'development', ...env },
       encoding: 'utf8',
       timeout: 60_000,
     })

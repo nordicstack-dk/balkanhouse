@@ -28,6 +28,8 @@ function run(action: 'seed' | 'cleanup', user: { email: string; password: string
     env: {
       ...env,
       NODE_OPTIONS: '--no-deprecation',
+      // No tsx disk cache: parallel test processes could read a half-written entry.
+      TSX_DISABLE_CACHE: '1',
       E2E_USER_EMAIL: user.email,
       E2E_USER_PASSWORD: user.password,
     },

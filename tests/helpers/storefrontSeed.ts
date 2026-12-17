@@ -21,7 +21,7 @@ export function createShop() {
   function run(action: 'seed' | 'cleanup'): void {
     const { NODE_OPTIONS: _drop, ...env } = process.env
     execFileSync(process.execPath, ['--import', 'tsx/esm', runner, action], {
-      env: { ...env, NODE_OPTIONS: '--no-deprecation', E2E_SKU_PREFIX: prefix, E2E_SHOPPER_EMAIL: shopperEmail },
+      env: { ...env, NODE_OPTIONS: '--no-deprecation', TSX_DISABLE_CACHE: '1', E2E_SKU_PREFIX: prefix, E2E_SHOPPER_EMAIL: shopperEmail },
       stdio: 'inherit',
     })
   }

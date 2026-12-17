@@ -16,6 +16,9 @@ function runDbCheck(env: Record<string, string>) {
     env: {
       ...parent,
       NODE_OPTIONS: '--no-deprecation',
+      // tsx's disk cache is written without locking; parallel cold starts in CI
+      // could read a half-written entry and run an empty module (exit 0).
+      TSX_DISABLE_CACHE: '1',
       CI: '',
       // Unreachable on purpose: the check must fail before any connection.
       DATABASE_URL: 'postgres://no-test-database@127.0.0.1:1/none',
@@ -27,11 +30,16 @@ function runDbCheck(env: Record<string, string>) {
   })
 }
 
+/** The child's output, shown when an exit-code assertion fails (no secret is printed by the script). */
+function output(result: ReturnType<typeof runDbCheck>): string {
+  return `signal=${result.signal} error=${result.error?.message ?? ''}\nstdout:\n${result.stdout}\nstderr:\n${result.stderr}`
+}
+
 // Each case boots tsx and loads the Payload config: allow for a busy machine.
 describe('db:check PAYLOAD_SECRET gate', { timeout: 90_000 }, () => {
   it('fails a Vercel build with a short secret, before connecting, without printing it', () => {
     const result = runDbCheck({ VERCEL: '1', PAYLOAD_SECRET: 'weak-secret-123' })
-    expect(result.status).toBe(1)
+    expect(result.status, output(result)).toBe(1)
     expect(result.stderr).toMatch(/\[db-check\] FAILED: \[config\] PAYLOAD_SECRET is shorter than 32/)
     expect(result.stdout).not.toMatch(/connecting/)
     expect(result.stdout + result.stderr).not.toContain('weak-secret-123')
@@ -39,7 +47,7 @@ describe('db:check PAYLOAD_SECRET gate', { timeout: 90_000 }, () => {
 
   it('fails a Vercel build with the .env.example placeholder', () => {
     const result = runDbCheck({ VERCEL: '1', PAYLOAD_SECRET: 'your-payload-secret-min-32-chars' })
-    expect(result.status).toBe(1)
+    expect(result.status, output(result)).toBe(1)
     expect(result.stderr).toMatch(/placeholder/)
   })
 })
