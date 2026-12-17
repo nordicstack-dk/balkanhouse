@@ -57,7 +57,7 @@ All run on the merged branch in a short-path worktree against local Postgres:
 | Lint | 0 errors, 4 warnings (new React Compiler rules on existing admin and cart components) |
 | Unit tests | 437 / 437 after the follow-ups (192 before this review) |
 | Database tests | 24 / 24 (2 before) |
-| End-to-end tests | 14 / 14 after the follow-ups (could not run at all before) |
+| End-to-end tests | 19 / 19 after the follow-ups (could not run at all before) |
 | Production build | passes |
 | `pnpm audit --prod` | 3 advisories (153 before, 8 critical) |
 
@@ -65,7 +65,7 @@ Before the second round of fixes, a local production server was also smoke-teste
 
 The end-to-end suite needed repairs to run at all: the database guard refused Playwright workers, the admin seed could not import the Payload config inside Playwright, and selectors came from the Payload template. It also gained a check that the Statistics view stays closed without a session. Set `PLAYWRIGHT_CHANNEL=chrome` on machines where Playwright's own Chromium does not start.
 
-A follow-up added `tests/e2e/storefront.e2e.spec.ts`: nine customer flows in a real browser against products seeded per run (and removed afterwards) in the test database. They cover the language redirect, search (diacritics, hidden products), sold-out and hidden product pages, the language switcher, the cart across a reload, a checkout refused for a link in the name, a full pickup order through to the confirmation page with the masked email, and the confirmation page refusing unknown or malformed order numbers. The whole e2e suite passed three runs in a row.
+A follow-up added `tests/e2e/storefront.e2e.spec.ts`: nine customer flows in a real browser against products seeded per run (and removed afterwards) in the test database. They cover the language redirect, search (diacritics, hidden products), sold-out and hidden product pages, the language switcher, the cart across a reload, a checkout refused for a link in the name, a full pickup order through to the confirmation page with the masked email, and the confirmation page refusing unknown or malformed order numbers. A second follow-up added `tests/e2e/orders.e2e.spec.ts`: home delivery with the delivery price, free delivery above the threshold, a promotion lowering the price in the shop and the order, a price changed while in the cart (charged at the new price, customer told), and the owner sending a payment link in the admin through to the customer paying and the order turning paid. Payments go to a local stand-in for the Frisbii API (`tests/helpers/frisbii-mock.mjs`, port 3999); `playwright.config.ts` points the dev server at it with a dummy key and blanks the Resend key, so e2e runs never reach Frisbii or send email. Settings and promotions are changed through the app's REST API as a throwaway admin so the storefront caches clear, and are restored afterwards. The whole e2e suite (19 tests) passed three runs in a row and left the test database clean.
 
 ## Remaining risks and decisions for you
 
