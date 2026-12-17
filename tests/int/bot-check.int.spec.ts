@@ -4,7 +4,7 @@ import { isHumanCheckout } from '@/lib/bot-check'
 import { BOTID_PROTECTED_ROUTES } from '@/lib/bot-check-routes'
 import { routing } from '@/i18n/routing'
 
-const onVercel = { VERCEL: '1' }
+const onVercel = { NEXT_PUBLIC_VERCEL_ENV: 'production' }
 
 describe('isHumanCheckout (Vercel BotID)', () => {
   it('skips the check off Vercel, so local runs and e2e are unaffected', async () => {
