@@ -50,3 +50,9 @@ jobs:
 
       - name: Unit specs (mocked Payload, no database)
         run: pnpm test:int
+
+      # Fails on any critical advisory in production dependencies (SUPPLY-13).
+      # The level is critical, not high, because happy-dom (high, unreachable
+      # here, see docs/security-review-2026-12.md) has no compatible fix yet.
+      - name: Dependency audit
+        run: pnpm audit --prod --audit-level=critical

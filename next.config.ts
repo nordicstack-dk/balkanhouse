@@ -1,10 +1,14 @@
 import createNextIntlPlugin from 'next-intl/plugin'
 import { withPayload } from '@payloadcms/next/withPayload'
 import type { NextConfig } from 'next'
+import { blobPublicHost } from './src/lib/blob-host'
 
 const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts')
 
 const isDev = process.env.NODE_ENV !== 'production'
+
+// Product image store, exact host when BLOB_PUBLIC_HOST is set (INPUT-5).
+const blobHost = blobPublicHost(process.env.BLOB_PUBLIC_HOST)
 
 /**
  * Server Actions origin allow-list (pentest PT-1). Next rejects a Server
@@ -38,7 +42,7 @@ const contentSecurityPolicy = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https://*.public.blob.vercel-storage.com",
+  `img-src 'self' data: blob: https://${blobHost}`,
   "font-src 'self' data:",
   `connect-src 'self'${isDev ? ' ws: wss:' : ''}`,
   "frame-ancestors 'self'",
@@ -79,7 +83,7 @@ const nextConfig: NextConfig = {
     remotePatterns: [
       {
         protocol: 'https',
-        hostname: '*.public.blob.vercel-storage.com',
+        hostname: blobHost,
         pathname: '/**',
       },
     ],

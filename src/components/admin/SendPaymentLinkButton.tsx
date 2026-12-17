@@ -59,10 +59,6 @@ export function SendPaymentLinkButton() {
       } else {
         toast.success('Payment link sent by email')
       }
-
-      if (body.paymentLinkUrl) {
-        console.log('[admin] Payment link:', body.paymentLinkUrl)
-      }
     } catch {
       toast.error('Failed to send payment link')
     } finally {
