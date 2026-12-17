@@ -47,12 +47,20 @@ export async function findMissingSchema(payload: Payload): Promise<string[]> {
   return missing.sort()
 }
 
-/** Exit non-zero if `work` has not finished within `ms` (a hung prompt or connection). */
+/**
+ * Exit non-zero if the script has not finished within `ms` (a hung prompt or
+ * connection). Callers end every path with process.exit, so the timer never
+ * delays a normal finish.
+ *
+ * The timer deliberately keeps the process alive. With tsx on Node 22+, module
+ * loading runs on a background loader thread that does not hold the process
+ * open; while the main thread awaited the Payload config, an unref'd timer let
+ * Node see an empty event loop and exit silently with code 0 (seen in CI on
+ * Linux). In the Vercel buildCommand that would pass db:check without checking.
+ */
 export function exitAfter(ms: number, label: string): NodeJS.Timeout {
-  const timer = setTimeout(() => {
+  return setTimeout(() => {
     console.error(`[${label}] did not finish within ${Math.round(ms / 1000)} s — failing.`)
     process.exit(1)
   }, ms)
-  timer.unref()
-  return timer
 }
