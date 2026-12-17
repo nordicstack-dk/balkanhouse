@@ -13,40 +13,51 @@ interface PromotionSeed {
   productSkus: string[]
 }
 
+/**
+ * Dates relative to the day the script runs, so the demo promotions are live
+ * whenever someone seeds a fresh database. Fixed dates (summer 2026) had all
+ * expired, and the shop rightly showed none of them.
+ */
+function daysFromToday(days: number): string {
+  const date = new Date()
+  date.setUTCDate(date.getUTCDate() + days)
+  return date.toISOString().slice(0, 10)
+}
+
 const PROMOTION_SEEDS: PromotionSeed[] = [
   {
     name: 'Vară conserve -15%',
     percentOff: 15,
-    startDate: '2026-06-01',
-    endDate: '2026-08-31',
+    startDate: daysFromToday(-7),
+    endDate: daysFromToday(60),
     productSkus: ['BH-001', 'BH-003', 'BH-009', 'BH-011', 'BH-016', 'BH-019'],
   },
   {
     name: 'Mezeluri de weekend -20%',
     percentOff: 20,
-    startDate: '2026-07-01',
-    endDate: '2026-07-31',
+    startDate: daysFromToday(-2),
+    endDate: daysFromToday(14),
     productSkus: ['BH-002', 'BH-008', 'BH-015'],
   },
   {
     name: 'Dulciuri românești -25%',
     percentOff: 25,
-    startDate: '2026-07-01',
-    endDate: '2026-09-30',
+    startDate: daysFromToday(-1),
+    endDate: daysFromToday(45),
     productSkus: ['BH-004', 'BH-006', 'BH-012', 'BH-018'],
   },
   {
     name: 'Brânzeturi & lactate -10%',
     percentOff: 10,
-    startDate: '2026-07-15',
-    endDate: '2026-08-15',
+    startDate: daysFromToday(0),
+    endDate: daysFromToday(30),
     productSkus: ['BH-009', 'BH-013'],
   },
   {
     name: 'Băuturi tradiționale -12%',
     percentOff: 12,
-    startDate: '2026-06-15',
-    endDate: '2026-10-15',
+    startDate: daysFromToday(-14),
+    endDate: daysFromToday(90),
     productSkus: ['BH-007', 'BH-013', 'BH-017'],
   },
 ]
