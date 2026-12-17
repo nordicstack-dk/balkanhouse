@@ -8,7 +8,7 @@ type Verdict = { isBot: boolean }
 
 export type BotCheckDeps = {
   check?: () => Promise<Verdict>
-  env?: NodeJS.ProcessEnv
+  env?: Record<string, string | undefined>
 }
 
 /**

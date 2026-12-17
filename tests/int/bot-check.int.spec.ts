@@ -4,12 +4,12 @@ import { isHumanCheckout } from '@/lib/bot-check'
 import { BOTID_PROTECTED_ROUTES } from '@/lib/bot-check-routes'
 import { routing } from '@/i18n/routing'
 
-const onVercel = { VERCEL: '1' } as NodeJS.ProcessEnv
+const onVercel = { VERCEL: '1' }
 
 describe('isHumanCheckout (Vercel BotID)', () => {
   it('skips the check off Vercel, so local runs and e2e are unaffected', async () => {
     const check = vi.fn()
-    expect(await isHumanCheckout({ env: {} as NodeJS.ProcessEnv, check })).toBe(true)
+    expect(await isHumanCheckout({ env: {}, check })).toBe(true)
     expect(check).not.toHaveBeenCalled()
   })
 
