@@ -5,7 +5,7 @@ Branch `claude/production-security-review-9704ec`. It builds on the earlier audi
 ## Read this first: before you deploy
 
 1. **Check production for a seeded admin.** If `pnpm seed:admin` was ever run with the production `.env`, an account `admin@balkanhouse.local` exists with a trivial password. Delete it if present and look over the other admin accounts. The script is now rewritten and cannot do this again.
-2. **Apply the schema** with the interactive `pnpm db:push` against production, then `pnpm db:check`. Besides the audit-fix columns listed in `docs/audit-2026-12-fix-report.md`, Payload 3.97 adds:
+2. **Apply the schema** with the interactive `pnpm db:push` against production, then `pnpm db:check`, then `pnpm setup:search` (the push drops the search index, which this recreates; search works without it, only slower). Besides the audit-fix columns listed in `docs/audit-2026-12-fix-report.md`, Payload 3.97 adds:
    - `users.reset_password_requested_at` (timestamptz, nullable);
    - btree indexes `*_locales_parent_id_idx` on `about_locales`, `categories_locales`, `contact_locales`, `faq_locales`, `products_locales`.
    All additive. Until applied, the Vercel build stops at `db:check`, which is safe.
