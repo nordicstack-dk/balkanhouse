@@ -13,6 +13,7 @@ Branch `claude/production-security-review-9704ec`. It builds on the earlier audi
    - Node.js version **22.x or 24.x** (Payload 3.97 requires `^22.23.5 || ^24.22.3`).
    - `PAYLOAD_SECRET` must be at least 32 random characters in Production and Preview, and not the `.env.example` placeholder. The build now fails otherwise. Changing it logs every admin out.
    - `NEXT_PUBLIC_SERVER_URL` must be set (Production and Preview, build and runtime) to the domain you use for the admin. The admin only accepts its cookie from that host, its www/non-www twin and the Vercel-provided URLs.
+   - Optional: `BLOB_PUBLIC_HOST` set to your Blob store host (the host part of any product image URL, like `abcd1234.public.blob.vercel-storage.com`). Product images and the CSP then accept only your store instead of every Vercel Blob store. If it is unset, images still work as before.
 4. **Expect** a "middleware is deprecated, use proxy" warning in the build log. It is harmless.
 
 ## What was found
@@ -40,6 +41,9 @@ Four specialists audited in parallel: access control, input handling, dependenci
 | Low | Anyone could forge "order placed" statistics | Fixed: recorded server-side at order creation |
 | Low | Webhook dedupe used an unsigned field; null body gave 500 | Fixed |
 | Low | `.gitignore`, Docker and CI hygiene | Fixed |
+| Low | Image optimiser and CSP allowed every Vercel Blob store (open image proxy) | Fixed in follow-up: `BLOB_PUBLIC_HOST` pins your store |
+| Low | Build-script policy had placeholder values; npm-only `.npmrc`; CI had no dependency audit | Fixed in follow-up: explicit booleans, `.npmrc` removed, CI fails on critical advisories |
+| Info | Admin panel logged the customer payment link to the browser console | Fixed in follow-up |
 
 Confirmed fine by live testing and code reading: anonymous REST is refused everywhere except the media list, GraphQL is off, checkout ignores client prices and hidden products, both webhooks and the cron job refuse missing or wrong secrets in production, no Host-header injection, no CORS reflection, secure cookie flags, and the git history contains no committed secrets.
 
@@ -51,7 +55,7 @@ All run on the merged branch in a short-path worktree against local Postgres:
 |---|---|
 | Typecheck | passes |
 | Lint | 0 errors, 4 warnings (new React Compiler rules on existing admin and cart components) |
-| Unit tests | 427 / 427 (192 before this review) |
+| Unit tests | 430 / 430 after the follow-up (192 before this review) |
 | Database tests | 24 / 24 (2 before) |
 | End-to-end tests | 5 / 5 (could not run at all before) |
 | Production build | passes |
