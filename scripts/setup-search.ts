@@ -18,6 +18,8 @@ import dotenv from 'dotenv'
 import path from 'path'
 import { fileURLToPath } from 'url'
 
+import { SEARCH_SETUP_STATEMENTS } from './lib/search-setup-sql'
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 dotenv.config({ path: path.resolve(__dirname, '../.env') })
 
@@ -27,36 +29,6 @@ async function getPayloadInstance() {
   return getPayload({ config: await config })
 }
 
-const STATEMENTS: { label: string; sql: string }[] = [
-  {
-    label: 'unaccent extension',
-    sql: `CREATE EXTENSION IF NOT EXISTS unaccent`,
-  },
-  {
-    label: 'pg_trgm extension',
-    sql: `CREATE EXTENSION IF NOT EXISTS pg_trgm`,
-  },
-  {
-    label: 'bh_unaccent() immutable wrapper',
-    // Two-arg unaccent with an explicit dictionary is IMMUTABLE (the
-    // single-arg form is only STABLE and cannot be indexed).
-    sql: `CREATE OR REPLACE FUNCTION bh_unaccent(text)
-            RETURNS text
-            LANGUAGE sql
-            IMMUTABLE PARALLEL SAFE
-          AS $$ SELECT public.unaccent('public.unaccent'::regdictionary, lower($1)) $$`,
-  },
-  {
-    label: 'GIN trigram index on normalized title',
-    // Non-CONCURRENTLY: products_locales is small and writes are rare
-    // (admin-only). For a very large table, switch to CREATE INDEX
-    // CONCURRENTLY (which must run outside a transaction).
-    sql: `CREATE INDEX IF NOT EXISTS products_locales_title_trgm
-            ON products_locales
-            USING gin (bh_unaccent(title) gin_trgm_ops)`,
-  },
-]
-
 async function main() {
   const payload = await getPayloadInstance()
   const pool = (payload.db as unknown as { pool?: { query: (t: string) => Promise<unknown> } }).pool
@@ -64,7 +36,7 @@ async function main() {
     throw new Error('Postgres pool not available on payload.db')
   }
 
-  for (const { label, sql } of STATEMENTS) {
+  for (const { label, sql } of SEARCH_SETUP_STATEMENTS) {
     process.stdout.write(`- ${label} ... `)
     await pool.query(sql)
     console.log('ok')

@@ -7,6 +7,8 @@
  */
 import { getPayload } from 'payload'
 
+import { applySearchSetup } from '../../scripts/lib/search-setup-sql'
+
 const action = process.argv[2]
 const prefix = process.env.E2E_SKU_PREFIX
 const shopperEmail = process.env.E2E_SHOPPER_EMAIL
@@ -22,6 +24,14 @@ if (process.env.REAL_DATABASE_URL_BEFORE_TESTS === undefined || db === process.e
 const { default: config } = await import('../../src/payload.config.js')
 const payload = await getPayload({ config })
 const context = { skipStorefrontRevalidate: true, skipSkuImageAutoLink: true }
+
+// Database search, as in production. Without it the shop searches a cached
+// copy of the catalogue, which may predate this run's products (idempotent).
+const pool = (payload.db as unknown as { pool?: { query: (sql: string) => Promise<unknown> } }).pool
+if (pool) {
+  // Two specs may seed at once, and concurrent CREATE EXTENSION can clash: retry once.
+  await applySearchSetup(pool).catch(() => applySearchSetup(pool))
+}
 
 // Orders reference products and customers, so they go first.
 const orders = await payload.find({
