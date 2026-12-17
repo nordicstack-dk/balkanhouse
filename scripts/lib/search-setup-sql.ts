@@ -37,9 +37,18 @@ export const SEARCH_SETUP_STATEMENTS: { label: string; sql: string }[] = [
 
 type Queryable = { query: (sql: string) => Promise<unknown> }
 
-/** Runs every statement in order; `onStep` reports progress. */
-export async function applySearchSetup(pool: Queryable, onStep?: (label: string) => void): Promise<void> {
+/**
+ * Runs the statements in order; `onStep` reports progress. `withIndex: false`
+ * skips the trigram index: search works without it (only slower), and
+ * Payload's schema push drops any index it does not know about, so processes
+ * that start Payload in push mode should not depend on it.
+ */
+export async function applySearchSetup(
+  pool: Queryable,
+  { withIndex = true, onStep }: { withIndex?: boolean; onStep?: (label: string) => void } = {},
+): Promise<void> {
   for (const { label, sql } of SEARCH_SETUP_STATEMENTS) {
+    if (!withIndex && sql.trimStart().startsWith('CREATE INDEX')) continue
     onStep?.(label)
     await pool.query(sql)
   }

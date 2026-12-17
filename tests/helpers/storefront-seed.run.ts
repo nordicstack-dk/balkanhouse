@@ -30,7 +30,9 @@ const context = { skipStorefrontRevalidate: true, skipSkuImageAutoLink: true }
 const pool = (payload.db as unknown as { pool?: { query: (sql: string) => Promise<unknown> } }).pool
 if (pool) {
   // Two specs may seed at once, and concurrent CREATE EXTENSION can clash: retry once.
-  await applySearchSetup(pool).catch(() => applySearchSetup(pool))
+  // Function only, no index: other test processes' schema push would drop it.
+  const setup = () => applySearchSetup(pool, { withIndex: false })
+  await setup().catch(setup)
 }
 
 // Orders reference products and customers, so they go first.

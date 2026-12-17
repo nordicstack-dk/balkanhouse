@@ -13,6 +13,10 @@
  *
  * The storefront falls back to in-process search until this has run, so
  * deploying the code before running this is safe.
+ *
+ * Run it again after every `pnpm db:push`: the push drops the trigram index,
+ * because Payload's schema does not know it. Search keeps working without
+ * the index, only slower.
  */
 import dotenv from 'dotenv'
 import path from 'path'
