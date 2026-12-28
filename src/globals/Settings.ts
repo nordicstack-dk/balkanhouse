@@ -23,7 +23,7 @@ export const Settings: GlobalConfig = {
     {
       name: 'email',
       type: 'text',
-      defaultValue: 'contact@balkanhouse.dk',
+      defaultValue: 'info@balkanhouse.dk',
       admin: {
         description: 'Public support email address (shared across all languages). Also the reply-to address of order emails.',
       },
