@@ -1,3 +1,4 @@
+import { toFiniteNumber } from '@/lib/orders/line-item-row-path'
 import { fromOre, toOre } from '@/lib/pricing'
 
 export type OrderLineItemInput = {
@@ -55,6 +56,36 @@ export function computeOrderTotals(input: OrderTotalsInput): OrderTotals {
   const totalDkk = fromOre(Math.max(0, subtotalOre + shippingOre - discountOre))
 
   return { lineItems, subtotalDkk, totalDkk }
+}
+
+type FormFieldLike = { value?: unknown; rows?: unknown[] | null }
+
+/**
+ * Reads what computeOrderTotals needs out of the admin form state (flat
+ * `lineItems.0.quantity` paths), so the order form can show the same totals
+ * the server will store on save.
+ */
+export function orderTotalsInputFromFormState(
+  fields: Record<string, FormFieldLike | undefined>,
+): OrderTotalsInput {
+  const rowCount = fields.lineItems?.rows?.length ?? toFiniteNumber(fields.lineItems?.value) ?? 0
+  const lineItems: OrderLineItemInput[] = []
+
+  for (let index = 0; index < rowCount; index += 1) {
+    const row = `lineItems.${index}`
+    lineItems.push({
+      unitPriceDkk: toFiniteNumber(fields[`${row}.unitPriceDkk`]?.value),
+      quantity: toFiniteNumber(fields[`${row}.quantity`]?.value),
+      lineTotalDkk: toFiniteNumber(fields[`${row}.lineTotalDkk`]?.value),
+      lineTotalOverridden: fields[`${row}.lineTotalOverridden`]?.value === true,
+    })
+  }
+
+  return {
+    lineItems,
+    shippingCostDkk: toFiniteNumber(fields.shippingCostDkk?.value),
+    discountDkk: toFiniteNumber(fields.discountDkk?.value),
+  }
 }
 
 type OrderTotalsDoc = {

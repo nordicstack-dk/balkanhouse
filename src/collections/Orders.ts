@@ -13,6 +13,11 @@ import {
   sendPaymentConfirmed,
 } from '@/lib/email/send-order-email'
 import { generateOrderNumber } from '@/lib/orders/order-number'
+import {
+  applyCustomerSnapshot,
+  orderNeedsCustomerSnapshot,
+  relationId,
+} from '@/lib/orders/customer-snapshot'
 import { orderHasAdminAdjustments, syncAdminAdjustments } from '@/lib/orders/admin-adjustments'
 import {
   assertOrderFinancialFieldsUnchanged,
@@ -73,6 +78,9 @@ export const Orders: CollectionConfig = {
       required: true,
       unique: true,
       index: true,
+      // Generated up front: the field is read-only, so the admin "new order"
+      // form could never pass its required check otherwise.
+      defaultValue: () => generateOrderNumber(),
       admin: {
         readOnly: true,
       },
@@ -120,7 +128,8 @@ export const Orders: CollectionConfig = {
               // Indexed for customer→orders join lookups.
               index: true,
               admin: {
-                description: 'Optional link to a saved customer record',
+                description:
+                  'Optional link to a saved customer record. Choosing one fills in the blank fields below (and the delivery address for a delivery order).',
               },
             },
             {
@@ -434,14 +443,32 @@ export const Orders: CollectionConfig = {
       ],
     },
     {
+      // Renders nothing. It lives in the sidebar because the sidebar stays
+      // mounted whichever tab is open: it watches the customer and the
+      // shipping method and fills in the customer's details.
+      name: 'customerAutofill',
+      type: 'ui',
+      admin: {
+        position: 'sidebar',
+        components: {
+          Field: '@/components/admin/OrderCustomerAutofill#OrderCustomerAutofill',
+        },
+      },
+    },
+    {
       name: 'subtotalDkk',
       type: 'number',
       required: true,
       min: 0,
       admin: {
+        // Always recomputed from the line items on save, so typing here had no effect.
+        readOnly: true,
         position: 'sidebar',
         description:
-          'Totals and line items are locked while a payment link is live and after payment. Saving a change then shows an error.',
+          'Calculated from the line items. Totals and line items are locked while a payment link is live and after payment. Saving a change then shows an error.',
+        components: {
+          Field: '@/components/admin/OrderTotalsFields#OrderSubtotalField',
+        },
       },
     },
     {
@@ -468,7 +495,12 @@ export const Orders: CollectionConfig = {
       required: true,
       min: 0,
       admin: {
+        readOnly: true,
         position: 'sidebar',
+        description: 'Calculated: subtotal + shipping cost − discount.',
+        components: {
+          Field: '@/components/admin/OrderTotalsFields#OrderGrandTotalField',
+        },
       },
     },
     {
@@ -516,12 +548,44 @@ export const Orders: CollectionConfig = {
         })
       },
     ],
-    beforeChange: [
-      ({ data, operation, originalDoc, context }) => {
-        if (operation === 'create' && data && !data.orderNumber) {
-          data.orderNumber = generateOrderNumber()
+    beforeValidate: [
+      // Everything a new order can work out for itself is filled in here,
+      // before validation, so required fields the admin form (or an API
+      // caller) left to the server do not fail the "required" check. Checkout
+      // sends all of it already, so nothing changes for its orders.
+      async ({ data, operation, req }) => {
+        if (operation !== 'create' || !data) {
+          return data
         }
 
+        let next: Record<string, unknown> = data
+
+        if (!next.orderNumber) {
+          next = { ...next, orderNumber: generateOrderNumber() }
+        }
+
+        // A saved customer supplies the contact fields that were left blank.
+        const customerId = relationId(next.customer)
+        if (customerId != null && orderNeedsCustomerSnapshot(next)) {
+          const customer = await req.payload.findByID({
+            collection: 'customers',
+            id: customerId,
+            depth: 0,
+            disableErrors: true,
+            req,
+          })
+          next = applyCustomerSnapshot(next, customer)
+        }
+
+        if (Array.isArray(next.lineItems) && next.lineItems.length > 0) {
+          next = syncOrderTotalsData(next)
+        }
+
+        return next
+      },
+    ],
+    beforeChange: [
+      ({ data, operation, originalDoc, context }) => {
         if (!data) {
           return data
         }

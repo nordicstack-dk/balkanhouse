@@ -4,6 +4,7 @@ import {
   computeLineTotalDkk,
   computeOrderTotals,
   normalizeLineItem,
+  orderTotalsInputFromFormState,
 } from '@/lib/orders/order-totals'
 
 describe('computeLineTotalDkk', () => {
@@ -49,6 +50,42 @@ describe('computeOrderTotals', () => {
       lineItems: [{ unitPriceDkk: 10, quantity: 2, lineTotalDkk: 15, lineTotalOverridden: true }],
     }).lineItems
     expect(line.lineTotalDkk).toBe(15)
+  })
+})
+
+describe('orderTotalsInputFromFormState', () => {
+  it('reads line items, shipping and discount out of the admin form state', () => {
+    const input = orderTotalsInputFromFormState({
+      lineItems: { value: 2, rows: [{}, {}] },
+      'lineItems.0.unitPriceDkk': { value: 25.5 },
+      'lineItems.0.quantity': { value: 2 },
+      'lineItems.0.lineTotalDkk': { value: 51 },
+      'lineItems.1.unitPriceDkk': { value: 10 },
+      'lineItems.1.quantity': { value: 1 },
+      'lineItems.1.lineTotalDkk': { value: 8 },
+      'lineItems.1.lineTotalOverridden': { value: true },
+      shippingCostDkk: { value: 49 },
+      discountDkk: { value: '' },
+    })
+
+    const totals = computeOrderTotals(input)
+    expect(totals.subtotalDkk).toBe(59)
+    expect(totals.totalDkk).toBe(108)
+  })
+
+  it('gives zero totals for an empty form and a half-filled line', () => {
+    expect(computeOrderTotals(orderTotalsInputFromFormState({}))).toMatchObject({
+      subtotalDkk: 0,
+      totalDkk: 0,
+    })
+    expect(
+      computeOrderTotals(
+        orderTotalsInputFromFormState({
+          lineItems: { value: 1, rows: [{}] },
+          'lineItems.0.quantity': { value: 3 },
+        }),
+      ).totalDkk,
+    ).toBe(0)
   })
 })
 
