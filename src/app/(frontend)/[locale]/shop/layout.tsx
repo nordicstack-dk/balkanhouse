@@ -4,6 +4,7 @@ import { setRequestLocale } from 'next-intl/server'
 import { CategoryNav, type NavCategory } from '@/components/shop/CategoryNav'
 import { SearchBar } from '@/components/shop/SearchBar'
 import { ShopHeading } from '@/components/shop/ShopHeading'
+import { ShopScrollTop } from '@/components/shop/ShopScrollTop'
 import {
   CategoryNavSkeleton,
   ShopHeadingSkeleton,
@@ -54,7 +55,12 @@ export default async function ShopLayout({ children, params }: Props) {
           <SearchBar />
         </Suspense>
       </div>
-      <div className="flex flex-col gap-8 md:flex-row">
+      {/* Reads the URL's search params, hence its own boundary; renders nothing. */}
+      <Suspense fallback={null}>
+        <ShopScrollTop />
+      </Suspense>
+      {/* data-shop-top: where the view settles after a category change. */}
+      <div data-shop-top className="flex flex-col gap-8 md:flex-row">
         <Suspense fallback={<CategoryNavSkeleton />}>
           <CategoryNavSection
             categoriesPromise={categoriesPromise}

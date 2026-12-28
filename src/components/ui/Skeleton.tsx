@@ -1,5 +1,7 @@
 import clsx from 'clsx'
 
+import { productGridClassName } from '@/components/products/product-grid-class'
+
 export function Skeleton({ className }: { className?: string }) {
   return <div className={clsx('bh-skeleton rounded-tag', className)} aria-hidden />
 }
@@ -75,7 +77,7 @@ export function ProductCardSkeleton() {
 
 export function ProductGridSkeleton({ count = 8 }: { count?: number }) {
   return (
-    <div className="grid grid-cols-2 gap-4 md:grid-cols-3 md:gap-5 lg:grid-cols-4" aria-hidden>
+    <div className={productGridClassName} aria-hidden>
       {Array.from({ length: count }, (_, i) => (
         <ProductCardSkeleton key={i} />
       ))}

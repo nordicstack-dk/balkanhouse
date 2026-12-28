@@ -28,9 +28,10 @@
     "searchPlaceholder": "Search products...",
     "search": "Search",
     "noProducts": "No products found.",
-    "paginationLabel": "Pages",
-    "prevPage": "Previous page",
-    "nextPage": "Next page",
+    "loadMore": "Show more products",
+    "loadingMore": "Loading more products…",
+    "loadMoreError": "We couldn't load more products. Please try again.",
+    "fromStart": "See the products from the start",
     "resultsFor": "Results for „{query}\"",
     "searchLabel": "Search products",
     "categoriesLabel": "Categories"

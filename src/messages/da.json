@@ -28,9 +28,10 @@
     "searchPlaceholder": "Søg produkter...",
     "search": "Søg",
     "noProducts": "Ingen produkter fundet.",
-    "paginationLabel": "Sider",
-    "prevPage": "Forrige side",
-    "nextPage": "Næste side",
+    "loadMore": "Vis flere produkter",
+    "loadingMore": "Henter flere produkter…",
+    "loadMoreError": "Vi kunne ikke hente flere produkter. Prøv igen.",
+    "fromStart": "Se produkterne fra begyndelsen",
     "resultsFor": "Resultater for „{query}\"",
     "searchLabel": "Søg efter produkter",
     "categoriesLabel": "Kategorier"

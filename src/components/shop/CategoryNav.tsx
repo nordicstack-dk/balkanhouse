@@ -7,6 +7,8 @@ import type { Category } from '@/payload-types'
 import { LinkPendingEdge } from '@/components/ui/LinkPending'
 import { OFFERS_SLUG } from '@/lib/promotions'
 
+import { requestShopScrollTop, settleShopScroll } from './ShopScrollTop'
+
 /** The slim category shape the shop layout passes to the client (audit item 33). */
 export type NavCategory = Pick<Category, 'id' | 'slug' | 'name'>
 
@@ -24,6 +26,19 @@ const rowBase =
   'relative block whitespace-nowrap rounded-full py-1.5 px-3.5 text-sm ring-1 ring-line/70 transition-all duration-300 ease-glide md:whitespace-normal md:rounded-core md:py-2 md:pl-4 md:pr-3 md:ring-0'
 const rowActive = 'bg-paper font-semibold text-burgundy shadow-soft ring-1 ring-line'
 const rowIdle = 'text-text/85 hover:bg-paper/70 hover:text-burgundy'
+
+/*
+ * Every row leads to another product list, so each one opts out of Next's own
+ * scrolling and settles the view through ShopScrollTop instead. The row that is
+ * already open has no arrival to wait for: it goes back to the top at once.
+ * onNavigate, not onClick, so opening a row in a new tab leaves this page alone.
+ */
+function scrollProps(isActive: boolean) {
+  return {
+    scroll: false,
+    onNavigate: isActive ? settleShopScroll : requestShopScrollTop,
+  } as const
+}
 
 function ActiveMark() {
   return (
@@ -45,7 +60,11 @@ export function CategoryNav({ categories, hasOffers = false }: CategoryNavProps)
     <nav aria-label={t('categoriesLabel')} className="-mx-4 shrink-0 md:mx-0 md:w-52">
       <ul className="flex gap-2 overflow-x-auto px-4 pb-1 md:block md:space-y-1 md:overflow-visible md:px-0 md:pb-0">
         <li className="shrink-0">
-          <Link href="/shop" className={`${rowBase} ${!activeSlug ? rowActive : rowIdle}`}>
+          <Link
+            href="/shop"
+            {...scrollProps(!activeSlug)}
+            className={`${rowBase} ${!activeSlug ? rowActive : rowIdle}`}
+          >
             {!activeSlug && <ActiveMark />}
             {t('allCategories')}
             <LinkPendingEdge />
@@ -59,6 +78,7 @@ export function CategoryNav({ categories, hasOffers = false }: CategoryNavProps)
           <li className="shrink-0 md:border-b md:border-line/70 md:pb-3">
             <Link
               href={`/shop/${OFFERS_SLUG}`}
+              {...scrollProps(offersActive)}
               className={`${rowBase} ${offersActive ? rowActive : rowIdle}`}
             >
               {offersActive && <ActiveMark />}
@@ -77,6 +97,7 @@ export function CategoryNav({ categories, hasOffers = false }: CategoryNavProps)
             <li key={cat.id} className="shrink-0">
               <Link
                 href={`/shop/${cat.slug}`}
+                {...scrollProps(isActive)}
                 className={`${rowBase} ${isActive ? rowActive : rowIdle}`}
               >
                 {isActive && <ActiveMark />}

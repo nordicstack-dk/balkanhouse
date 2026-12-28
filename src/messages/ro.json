@@ -28,9 +28,10 @@
     "searchPlaceholder": "Caută produse...",
     "search": "Caută",
     "noProducts": "Nu am găsit produse.",
-    "paginationLabel": "Pagini",
-    "prevPage": "Pagina anterioară",
-    "nextPage": "Pagina următoare",
+    "loadMore": "Arată mai multe produse",
+    "loadingMore": "Se încarcă mai multe produse…",
+    "loadMoreError": "Nu am putut încărca mai multe produse. Încearcă din nou.",
+    "fromStart": "Vezi produsele de la început",
     "resultsFor": "Rezultate pentru „{query}\"",
     "searchLabel": "Caută produse",
     "categoriesLabel": "Categorii"

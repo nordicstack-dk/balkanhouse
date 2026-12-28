@@ -12,6 +12,7 @@ import { applySearchSetup } from '../../scripts/lib/search-setup-sql'
 const action = process.argv[2]
 const prefix = process.env.E2E_SKU_PREFIX
 const shopperEmail = process.env.E2E_SHOPPER_EMAIL
+const withScrollList = process.env.E2E_SCROLL_LIST === '1'
 const db = process.env.DATABASE_URL
 
 if (!prefix || !/^E2E-[A-Z0-9]+$/.test(prefix) || !/^e2e-shopper-[a-z0-9]+@example\.invalid$/.test(shopperEmail ?? '')) {
@@ -56,6 +57,20 @@ await payload.delete({
   where: { and: [{ sku: { like: 'E2E-' } }, { createdAt: { less_than: stale } }] },
   context,
 })
+// Categories last: the products that pointed at them are gone by now.
+const slugBase = prefix.toLowerCase()
+await payload.delete({
+  collection: 'categories',
+  locale: 'ro',
+  where: { slug: { contains: `${slugBase}-` } },
+  context,
+})
+await payload.delete({
+  collection: 'categories',
+  locale: 'ro',
+  where: { and: [{ slug: { contains: 'e2e-' } }, { createdAt: { less_than: stale } }] },
+  context,
+})
 
 if (action === 'seed') {
   const products = [
@@ -72,6 +87,34 @@ if (action === 'seed') {
     })
     for (const locale of ['da', 'en'] as const) {
       await payload.update({ collection: 'products', id: doc.id, locale, context, data: { title: p[locale] } })
+    }
+  }
+
+  if (withScrollList) {
+    // More than one page of the shop (24) in a category of their own, so the
+    // endless-scroll spec has a second batch to load. Romanian only: the spec
+    // browses /ro.
+    const category = await payload.create({
+      collection: 'categories',
+      locale: 'ro',
+      context,
+      data: { name: `Derulare ${prefix}`, slug: `${slugBase}-derulare` },
+    })
+    for (let i = 1; i <= 30; i++) {
+      const n = String(i).padStart(2, '0')
+      await payload.create({
+        collection: 'products',
+        locale: 'ro',
+        context,
+        data: {
+          sku: `${prefix}-SCROLL-${n}`,
+          title: `Derulare de test ${n}`,
+          priceDkk: 10 + i,
+          unit: 'piece',
+          stockStatus: 'in',
+          category: category.id,
+        },
+      })
     }
   }
 }

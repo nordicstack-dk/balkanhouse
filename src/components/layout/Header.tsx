@@ -20,7 +20,9 @@ export function Header() {
   ]
 
   return (
-    <header className="on-dark sticky top-0 z-[var(--bh-z-header)] bg-gradient-to-b from-burgundy to-burgundy-dark text-cream shadow-lift inset-shadow-rim">
+    /* data-site-header: the shop measures this to scroll clear of it (see
+       ShopScrollTop). */
+    <header data-site-header className="on-dark sticky top-0 z-[var(--bh-z-header)] bg-gradient-to-b from-burgundy to-burgundy-dark text-cream shadow-lift inset-shadow-rim">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3.5">
         <Link
           href="/"

@@ -5,17 +5,20 @@ import { getPromoPercentForProduct } from '@/lib/promotions'
 import type { Promotion } from '@/payload-types'
 
 import { ProductCard } from './ProductCard'
+import { productGridClassName } from './product-grid-class'
 
 type ProductGridProps = {
   products: Product[]
   promotions?: Promotion[]
 }
 
-export function ProductGrid({ products, promotions = [] }: ProductGridProps) {
-  if (!products.length) return null
-
+/**
+ * The cards alone, without the grid around them. The shop appends one batch of
+ * these per loaded page into a single grid (see InfiniteProducts).
+ */
+export function ProductGridItems({ products, promotions = [] }: ProductGridProps) {
   return (
-    <div className="grid grid-cols-2 gap-4 md:grid-cols-3 md:gap-5 lg:grid-cols-4">
+    <>
       {products.map((product, i) => (
         /* Wrapper carries the entry animation and its stagger index so the card
            itself stays a pure presentation component. */
@@ -30,6 +33,16 @@ export function ProductGrid({ products, promotions = [] }: ProductGridProps) {
           />
         </div>
       ))}
+    </>
+  )
+}
+
+export function ProductGrid({ products, promotions = [] }: ProductGridProps) {
+  if (!products.length) return null
+
+  return (
+    <div className={productGridClassName}>
+      <ProductGridItems products={products} promotions={promotions} />
     </div>
   )
 }

@@ -1,8 +1,8 @@
 import type { Metadata } from 'next'
 import { getTranslations, setRequestLocale } from 'next-intl/server'
 
-import { ProductGrid } from '@/components/products/ProductGrid'
-import { Pagination } from '@/components/shop/Pagination'
+import { ProductGridItems } from '@/components/products/ProductGrid'
+import { InfiniteProducts } from '@/components/shop/InfiniteProducts'
 import { assertLocale } from '@/i18n/locale-guard'
 import { normalizePageParam, normalizeSearchParam } from '@/lib/search'
 import { localeAlternates } from '@/lib/seo'
@@ -20,6 +20,10 @@ type Props = {
 // This page reads searchParams (?q=, ?page=) so it renders per request;
 // the tagged storefront cache underneath keeps it fast. Search bar and
 // category nav live in the persistent shop layout.
+//
+// The list is an endless scroll (InfiniteProducts): this renders one page and
+// the browser fetches the following ones. `?page=N` still renders page N, as
+// the no-JavaScript and crawler path through the catalogue.
 
 export async function generateMetadata({ params }: Pick<Props, 'params'>): Promise<Metadata> {
   const locale = assertLocale((await params).locale)
@@ -42,6 +46,7 @@ export default async function ShopPage({ params, searchParams }: Props) {
     getActivePromotions(),
   ])
   const { docs: products, page, totalPages } = productsPage
+  const listKey = [locale, '', q ?? '', page].join('|')
 
   return (
     <div>
@@ -49,10 +54,18 @@ export default async function ShopPage({ params, searchParams }: Props) {
         <p className="mb-4 text-sm text-text-muted">{t('resultsFor', { query: q })}</p>
       )}
       {products.length ? (
-        <>
-          <ProductGrid products={products} promotions={promotions} />
-          <Pagination page={page} totalPages={totalPages} query={q} />
-        </>
+        // Keyed by the list's identity: a new search must not inherit the pages
+        // loaded for the previous one.
+        <InfiniteProducts
+          key={listKey}
+          listKey={listKey}
+          basePath="/shop"
+          query={q}
+          startPage={page}
+          nextPage={page < totalPages ? page + 1 : null}
+        >
+          <ProductGridItems products={products} promotions={promotions} />
+        </InfiniteProducts>
       ) : (
         <p className="text-text-muted">{t('noProducts')}</p>
       )}

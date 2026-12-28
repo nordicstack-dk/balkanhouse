@@ -2,8 +2,8 @@ import type { Metadata } from 'next'
 import { getTranslations, setRequestLocale } from 'next-intl/server'
 import { notFound } from 'next/navigation'
 
-import { ProductGrid } from '@/components/products/ProductGrid'
-import { Pagination } from '@/components/shop/Pagination'
+import { ProductGridItems } from '@/components/products/ProductGrid'
+import { InfiniteProducts } from '@/components/shop/InfiniteProducts'
 import { assertLocale } from '@/i18n/locale-guard'
 import { normalizePageParam, normalizeSearchParam } from '@/lib/search'
 import { localeAlternates } from '@/lib/seo'
@@ -48,9 +48,10 @@ export default async function CategoryShopPage({ params, searchParams }: Props) 
   const category = await getCategoryBySlug(categorySlug, locale)
   if (!category) notFound()
 
-  // Paginated (audit F20): bounds per-page work regardless of how many products
-  // the category holds, matching the flat shop page instead of loading the whole
-  // category catalog into one render.
+  // One page per render (audit F20): bounds the work regardless of how many
+  // products the category holds. The endless scroll (InfiniteProducts) fetches
+  // the following pages from the browser; `?page=N` still renders page N for
+  // visitors without JavaScript and for crawlers.
   const [t, productsPage, promotions] = await Promise.all([
     getTranslations('shop'),
     getProductsPage({
@@ -62,6 +63,7 @@ export default async function CategoryShopPage({ params, searchParams }: Props) 
     getActivePromotions(),
   ])
   const { docs: products, page, totalPages } = productsPage
+  const listKey = [locale, categorySlug, q ?? '', page].join('|')
 
   return (
     <div>
@@ -69,15 +71,19 @@ export default async function CategoryShopPage({ params, searchParams }: Props) 
         <p className="mb-4 text-sm text-text-muted">{t('resultsFor', { query: q })}</p>
       )}
       {products.length ? (
-        <>
-          <ProductGrid products={products} promotions={promotions} />
-          <Pagination
-            page={page}
-            totalPages={totalPages}
-            query={q}
-            basePath={`/shop/${categorySlug}`}
-          />
-        </>
+        // Keyed by the list's identity: every category renders through this same
+        // component, and one must not inherit the pages loaded for another.
+        <InfiniteProducts
+          key={listKey}
+          listKey={listKey}
+          basePath={`/shop/${categorySlug}`}
+          categorySlug={categorySlug}
+          query={q}
+          startPage={page}
+          nextPage={page < totalPages ? page + 1 : null}
+        >
+          <ProductGridItems products={products} promotions={promotions} />
+        </InfiniteProducts>
       ) : (
         <p className="text-text-muted">{t('noProducts')}</p>
       )}
