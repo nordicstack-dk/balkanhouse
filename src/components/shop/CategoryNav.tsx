@@ -57,7 +57,21 @@ export function CategoryNav({ categories, hasOffers = false }: CategoryNavProps)
   const offersActive = activeSlug === OFFERS_SLUG
 
   return (
-    <nav aria-label={t('categoriesLabel')} className="-mx-4 shrink-0 md:mx-0 md:w-52">
+    /*
+     * From md up the sidebar stays in view while the endless product list
+     * scrolls past, so another category is always one click away. It sticks
+     * 5rem from the top: the site header (about 4rem) plus a gap, the same
+     * resting place ShopScrollTop gives the shop after a category change.
+     *
+     * A list taller than the window scrolls inside the sidebar. That makes the
+     * nav a clipping box, so it is 0.5rem larger on every side (padding, pulled
+     * back by the negative margins) to leave room for the active row's ring and
+     * shadow; `md:top-18` is the 5rem less that padding.
+     */
+    <nav
+      aria-label={t('categoriesLabel')}
+      className="-mx-4 shrink-0 md:sticky md:top-18 md:-mx-2 md:-my-2 md:max-h-[calc(100dvh-5rem)] md:w-56 md:self-start md:overflow-y-auto md:p-2"
+    >
       <ul className="flex gap-2 overflow-x-auto px-4 pb-1 md:block md:space-y-1 md:overflow-visible md:px-0 md:pb-0">
         <li className="shrink-0">
           <Link
