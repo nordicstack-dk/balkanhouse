@@ -23,6 +23,10 @@ export type EmailMessages = {
     tablePrice: string
     tableTotal: string
     orderTotal: string
+    subtotal: string
+    shippingCost: string
+    shippingFree: string
+    discount: string
     adjustedBadge: string
     adjustmentsNotice: string
     pickupAddress: string
@@ -86,6 +90,10 @@ const ro: EmailMessages = {
     tablePrice: 'Preț',
     tableTotal: 'Total',
     orderTotal: 'Total comandă',
+    subtotal: 'Subtotal',
+    shippingCost: 'Livrare',
+    shippingFree: 'Gratuit',
+    discount: 'Reducere',
     adjustedBadge: 'Ajustat de magazin',
     adjustmentsNotice: 'Cantitate/preț actualizat de magazin pentru unele produse din comandă.',
     pickupAddress: 'Adresa de ridicare',
@@ -149,6 +157,10 @@ const da: EmailMessages = {
     tablePrice: 'Pris',
     tableTotal: 'I alt',
     orderTotal: 'Ordre i alt',
+    subtotal: 'Subtotal',
+    shippingCost: 'Levering',
+    shippingFree: 'Gratis',
+    discount: 'Rabat',
     adjustedBadge: 'Justeret af butikken',
     adjustmentsNotice: 'Antal/pris opdateret af butikken for nogle varer i ordren.',
     pickupAddress: 'Afhentningsadresse',
@@ -212,6 +224,10 @@ const en: EmailMessages = {
     tablePrice: 'Price',
     tableTotal: 'Total',
     orderTotal: 'Order total',
+    subtotal: 'Subtotal',
+    shippingCost: 'Delivery',
+    shippingFree: 'Free',
+    discount: 'Discount',
     adjustedBadge: 'Adjusted by store',
     adjustmentsNotice: 'Quantity/price updated by the store for some items in the order.',
     pickupAddress: 'Pickup address',

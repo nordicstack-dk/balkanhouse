@@ -1,5 +1,5 @@
 import { SHIPPING_METHOD, UNIT, type Unit } from '@/lib/contracts'
-import { computeOrderTotals } from '@/lib/orders/order-totals'
+import { computeOrderTotals, orderTotalsBreakdown } from '@/lib/orders/order-totals'
 import { formatPriceDkk, formatShopDateTime, includedVatDkk } from '@/lib/pricing'
 import { paymentLinkExpiresAt } from '@/lib/orders/payment-link-expiry'
 import { legalLine, type BusinessInfo } from '@/lib/business-info'
@@ -212,7 +212,53 @@ function adminAdjustmentsNotice(order: Order, m: EmailMessages): string {
   `.trim()
 }
 
+function summaryRow(label: string, value: string, paddingTop: number): string {
+  return `
+      <tr>
+        <td colspan="3" style="padding:${paddingTop}px 0 0;color:#5c4a42;">${escapeHtml(label)}</td>
+        <td style="padding:${paddingTop}px 0 0;text-align:right;color:#5c4a42;">${escapeHtml(value)}</td>
+      </tr>`
+}
+
+/**
+ * Subtotal, shipping and discount, so the lines add up to the total the
+ * customer is asked to pay. Left out when the total is just the sum of the
+ * lines (a pickup order with no shipping cost and no discount).
+ */
+function totalsBreakdownRows(order: Order, m: EmailMessages): string {
+  const { shippingCostDkk, discountDkk, showShipping, showDiscount, hasBreakdown } =
+    orderTotalsBreakdown(order)
+
+  if (!hasBreakdown) {
+    return ''
+  }
+
+  const { subtotalDkk } = computeOrderTotals({
+    lineItems: order.lineItems,
+    shippingCostDkk,
+    discountDkk,
+  })
+
+  const rows = [summaryRow(m.common.subtotal, formatPriceDkk(subtotalDkk), 12)]
+  if (showShipping) {
+    rows.push(
+      summaryRow(
+        m.common.shippingCost,
+        shippingCostDkk > 0 ? formatPriceDkk(shippingCostDkk) : m.common.shippingFree,
+        4,
+      ),
+    )
+  }
+  if (showDiscount) {
+    rows.push(summaryRow(m.common.discount, `−${formatPriceDkk(discountDkk)}`, 4))
+  }
+  return rows.join('')
+}
+
 function lineItemsTable(order: Order, m: EmailMessages): string {
+  const breakdown = totalsBreakdownRows(order, m)
+  const totalPadding = breakdown ? 8 : 12
+
   const rows = normalizedLineItems(order)
     .map(
       (item) => `
@@ -235,10 +281,10 @@ function lineItemsTable(order: Order, m: EmailMessages): string {
         <th align="right" style="padding:8px 0;border-bottom:2px solid #6b1d2a;font-size:12px;text-transform:uppercase;color:#5c4a42;">${escapeHtml(m.common.tablePrice)}</th>
         <th align="right" style="padding:8px 0;border-bottom:2px solid #6b1d2a;font-size:12px;text-transform:uppercase;color:#5c4a42;">${escapeHtml(m.common.tableTotal)}</th>
       </tr>
-      ${rows}
+      ${rows}${breakdown}
       <tr>
-        <td colspan="3" style="padding:12px 0 0;font-weight:600;">${escapeHtml(m.common.orderTotal)} <span style="font-weight:400;color:#5c4a42;">(${escapeHtml(m.common.inclVat)})</span></td>
-        <td style="padding:12px 0 0;text-align:right;font-weight:700;color:#6b1d2a;">${escapeHtml(formatPriceDkk(orderTotalDkk(order)))}</td>
+        <td colspan="3" style="padding:${totalPadding}px 0 0;font-weight:600;">${escapeHtml(m.common.orderTotal)} <span style="font-weight:400;color:#5c4a42;">(${escapeHtml(m.common.inclVat)})</span></td>
+        <td style="padding:${totalPadding}px 0 0;text-align:right;font-weight:700;color:#6b1d2a;">${escapeHtml(formatPriceDkk(orderTotalDkk(order)))}</td>
       </tr>
     </table>
   `.trim()

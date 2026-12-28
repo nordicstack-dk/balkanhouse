@@ -1,6 +1,7 @@
 import { ORDER_STATUS } from '@/lib/contracts'
 import { maskEmail } from '@/lib/log'
 import { parseOrderNumberParam } from '@/lib/orders/order-number'
+import { orderTotalsBreakdown } from '@/lib/orders/order-totals'
 import { verifyPaymentOnReturn } from '@/lib/orders/verify-payment-return'
 import { formatPriceDkk, includedVatDkk } from '@/lib/pricing'
 import { businessInfoFromSettings } from '@/lib/business-info'
@@ -93,6 +94,9 @@ export default async function CheckoutConfirmationPage({ params, searchParams }:
   }
 
   const isPaymentConfirmation = paymentVerified
+  // Subtotal, delivery and discount, shown when the total is more than the sum
+  // of the lines, the same rows as in the order emails.
+  const breakdown = foundOrder ? orderTotalsBreakdown(foundOrder) : null
 
   if (lookup === 'not_found') {
     // Never echo an arbitrary ?order= value or count it as a sale (audit item 14).
@@ -144,6 +148,30 @@ export default async function CheckoutConfirmationPage({ params, searchParams }:
           anyone who has the order number. */}
       {foundOrder && (
         <dl className="bh-nums mt-3 space-y-1 text-sm text-text">
+          {breakdown?.hasBreakdown && (
+            <>
+              <div>
+                <dt className="inline text-text-muted">{t('subtotal')}: </dt>
+                <dd className="inline">{formatPriceDkk(foundOrder.subtotalDkk)}</dd>
+              </div>
+              {breakdown.showShipping && (
+                <div>
+                  <dt className="inline text-text-muted">{t('shippingCost')}: </dt>
+                  <dd className="inline">
+                    {breakdown.shippingCostDkk > 0
+                      ? formatPriceDkk(breakdown.shippingCostDkk)
+                      : t('deliveryFree')}
+                  </dd>
+                </div>
+              )}
+              {breakdown.showDiscount && (
+                <div>
+                  <dt className="inline text-text-muted">{t('discount')}: </dt>
+                  <dd className="inline">−{formatPriceDkk(breakdown.discountDkk)}</dd>
+                </div>
+              )}
+            </>
+          )}
           <div>
             <dt className="inline text-text-muted">{t('confirmationTotal')}: </dt>
             <dd className="inline font-semibold">

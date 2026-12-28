@@ -32,6 +32,7 @@ import { CancelPaidOrderButton as CancelPaidOrderButton_72d10cd811eb879c968eef47
 import { OrderEmailActivity as OrderEmailActivity_dc48fdf40502d886d482d8b4403fc894 } from '@/components/admin/OrderEmailActivity'
 import { OrderCustomerAutofill as OrderCustomerAutofill_b7b5b7c24c8830c5c66ad7a182cfe2ac } from '@/components/admin/OrderCustomerAutofill'
 import { OrderSubtotalField as OrderSubtotalField_218bf6a8d01126b7bec1c1dc03e528bf } from '@/components/admin/OrderTotalsFields'
+import { OrderShippingCostField as OrderShippingCostField_218bf6a8d01126b7bec1c1dc03e528bf } from '@/components/admin/OrderTotalsFields'
 import { OrderGrandTotalField as OrderGrandTotalField_218bf6a8d01126b7bec1c1dc03e528bf } from '@/components/admin/OrderTotalsFields'
 import { OrdersAttentionBanner as OrdersAttentionBanner_990ba4227ab49bc0df57e66dc5573888 } from '@/components/admin/OrdersAttention'
 import { StatisticsNavLink as StatisticsNavLink_a55fa534b87d64cfd7d613d32a22ad50 } from '@/components/admin/statistics/StatisticsNavLink'
@@ -76,6 +77,7 @@ export const importMap = {
   "@/components/admin/OrderEmailActivity#OrderEmailActivity": OrderEmailActivity_dc48fdf40502d886d482d8b4403fc894,
   "@/components/admin/OrderCustomerAutofill#OrderCustomerAutofill": OrderCustomerAutofill_b7b5b7c24c8830c5c66ad7a182cfe2ac,
   "@/components/admin/OrderTotalsFields#OrderSubtotalField": OrderSubtotalField_218bf6a8d01126b7bec1c1dc03e528bf,
+  "@/components/admin/OrderTotalsFields#OrderShippingCostField": OrderShippingCostField_218bf6a8d01126b7bec1c1dc03e528bf,
   "@/components/admin/OrderTotalsFields#OrderGrandTotalField": OrderGrandTotalField_218bf6a8d01126b7bec1c1dc03e528bf,
   "@/components/admin/OrdersAttention#OrdersAttentionBanner": OrdersAttentionBanner_990ba4227ab49bc0df57e66dc5573888,
   "@/components/admin/statistics/StatisticsNavLink#StatisticsNavLink": StatisticsNavLink_a55fa534b87d64cfd7d613d32a22ad50,

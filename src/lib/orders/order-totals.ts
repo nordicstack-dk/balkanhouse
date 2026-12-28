@@ -1,3 +1,4 @@
+import { SHIPPING_METHOD } from '@/lib/contracts'
 import { toFiniteNumber } from '@/lib/orders/line-item-row-path'
 import { fromOre, toOre } from '@/lib/pricing'
 
@@ -56,6 +57,39 @@ export function computeOrderTotals(input: OrderTotalsInput): OrderTotals {
   const totalDkk = fromOre(Math.max(0, subtotalOre + shippingOre - discountOre))
 
   return { lineItems, subtotalDkk, totalDkk }
+}
+
+export type OrderTotalsBreakdown = {
+  shippingCostDkk: number
+  discountDkk: number
+  /** A delivery order always shows its delivery row, also when delivery is free. */
+  showShipping: boolean
+  showDiscount: boolean
+  /** False when the total is simply the sum of the lines. */
+  hasBreakdown: boolean
+}
+
+/**
+ * Which rows belong between an order's lines and its total, so the order
+ * emails and the confirmation page explain the total the same way.
+ */
+export function orderTotalsBreakdown(order: {
+  shippingMethod?: string | null
+  shippingCostDkk?: number | null
+  discountDkk?: number | null
+}): OrderTotalsBreakdown {
+  const shippingCostDkk = order.shippingCostDkk ?? 0
+  const discountDkk = order.discountDkk ?? 0
+  const showShipping = shippingCostDkk > 0 || order.shippingMethod === SHIPPING_METHOD.DELIVERY
+  const showDiscount = discountDkk > 0
+
+  return {
+    shippingCostDkk,
+    discountDkk,
+    showShipping,
+    showDiscount,
+    hasBreakdown: showShipping || showDiscount,
+  }
 }
 
 type FormFieldLike = { value?: unknown; rows?: unknown[] | null }

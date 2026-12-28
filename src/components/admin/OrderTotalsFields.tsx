@@ -1,11 +1,23 @@
 'use client'
 
-import { NumberField, useForm, useFormFields, useFormInitializing } from '@payloadcms/ui'
+import {
+  NumberField,
+  useConfig,
+  useDocumentInfo,
+  useForm,
+  useFormFields,
+  useFormInitializing,
+} from '@payloadcms/ui'
 import type { NumberFieldClientComponent } from 'payload'
-import React, { useEffect, useRef } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 
+import { businessInfoFromSettings, deliveryCostDkk, type BusinessInfo } from '@/lib/business-info'
+import { SHIPPING_METHOD } from '@/lib/contracts'
+import { nextAutoShippingCost } from '@/lib/orders/auto-shipping-cost'
 import { isUnsetNumber, toFiniteNumber } from '@/lib/orders/line-item-row-path'
+import { isOrderFinanciallyLockedDoc } from '@/lib/orders/order-lock-status'
 import { computeOrderTotals, orderTotalsInputFromFormState } from '@/lib/orders/order-totals'
+import type { Order } from '@/payload-types'
 
 /**
  * Keeps a sidebar total in step with the line items, shipping cost and
@@ -55,6 +67,94 @@ function useAutoOrderTotal(path: string, key: 'subtotalDkk' | 'totalDkk'): void 
   }, [computed, current, dispatchFields, initializing, path])
 }
 
+type DeliverySettings = Pick<BusinessInfo, 'deliveryPriceDkk' | 'freeDeliveryAboveDkk'>
+
+/** The delivery price and free-delivery threshold from Site Settings; null until loaded. */
+function useDeliverySettings(): DeliverySettings | null {
+  const { config } = useConfig()
+  const [settings, setSettings] = useState<DeliverySettings | null>(null)
+  // Relative on purpose (like the customer lookup): always the origin the
+  // admin was opened on.
+  const settingsUrl = `${config.routes.api}/globals/settings?depth=0`
+
+  useEffect(() => {
+    let cancelled = false
+
+    const load = async () => {
+      try {
+        const response = await fetch(settingsUrl, { credentials: 'include' })
+        if (!response.ok || cancelled) {
+          return
+        }
+
+        const info = businessInfoFromSettings(await response.json())
+        if (!cancelled) {
+          setSettings(info)
+        }
+      } catch {
+        // Without the settings the field simply stays manual.
+      }
+    }
+
+    void load()
+
+    return () => {
+      cancelled = true
+    }
+  }, [settingsUrl])
+
+  return settings
+}
+
+/**
+ * Gives an order made or edited in the admin the same delivery cost checkout
+ * would charge (deliveryCostDkk: the Site Settings price for home delivery,
+ * free from the threshold, nothing for pickup), and keeps it right when the
+ * shipping method or the lines change.
+ *
+ * The field stays a normal input: nextAutoShippingCost only rewrites it while
+ * it still holds the amount the settings implied, so a typed amount is kept.
+ * Orders whose amounts are locked are never touched.
+ */
+function useAutoShippingCost(path: string): void {
+  const { id: documentId, data, initialData } = useDocumentInfo()
+  const { dispatchFields } = useForm()
+  const initializing = useFormInitializing()
+  const settings = useDeliverySettings()
+  const subtotal = useFormFields(
+    ([fields]) => computeOrderTotals(orderTotalsInputFromFormState(fields)).subtotalDkk,
+  )
+  const isDelivery =
+    useFormFields(([fields]) => fields.shippingMethod?.value) === SHIPPING_METHOD.DELIVERY
+  const current = useFormFields(([fields]) => fields[path]?.value)
+
+  const savedOrder = (data ?? initialData) as Pick<Order, 'status' | 'paymentReference'> | undefined
+  const locked = isOrderFinanciallyLockedDoc(savedOrder)
+  const expected = settings ? deliveryCostDkk(settings, subtotal, isDelivery) : null
+  const isNewOrder = documentId == null
+  const previousExpected = useRef<number | null>(null)
+
+  useEffect(() => {
+    if (initializing || expected == null || locked) {
+      return
+    }
+
+    const next = nextAutoShippingCost({
+      previousExpected: previousExpected.current,
+      expected,
+      current,
+      isNewOrder,
+    })
+    previousExpected.current = expected
+
+    if (next == null) {
+      return
+    }
+
+    dispatchFields({ type: 'UPDATE', path, value: next, valid: true, errorMessage: undefined })
+  }, [current, dispatchFields, expected, initializing, isNewOrder, locked, path])
+}
+
 // A custom field component is not given `admin.readOnly` as its `readOnly`
 // prop (only the permission result), so it is passed on here.
 function isReadOnly(props: React.ComponentProps<NumberFieldClientComponent>): boolean {
@@ -64,6 +164,11 @@ function isReadOnly(props: React.ComponentProps<NumberFieldClientComponent>): bo
 export const OrderSubtotalField: NumberFieldClientComponent = (props) => {
   useAutoOrderTotal(props.path, 'subtotalDkk')
   return <NumberField {...props} readOnly={isReadOnly(props)} />
+}
+
+export const OrderShippingCostField: NumberFieldClientComponent = (props) => {
+  useAutoShippingCost(props.path)
+  return <NumberField {...props} />
 }
 
 export const OrderGrandTotalField: NumberFieldClientComponent = (props) => {

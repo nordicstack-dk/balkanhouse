@@ -140,7 +140,8 @@
     "shippingCost": "Levering",
     "total": "I alt",
     "freeDeliveryFrom": "Gratis fra {amount}",
-    "deliveryFree": "Gratis"
+    "deliveryFree": "Gratis",
+    "discount": "Rabat"
   },
   "about": {
     "title": "Om os",

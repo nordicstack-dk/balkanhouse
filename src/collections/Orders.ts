@@ -478,6 +478,11 @@ export const Orders: CollectionConfig = {
       defaultValue: 0,
       admin: {
         position: 'sidebar',
+        description:
+          'Filled in for a home-delivery order from Site Settings (delivery price, free from the threshold). Type another amount to overrule it.',
+        components: {
+          Field: '@/components/admin/OrderTotalsFields#OrderShippingCostField',
+        },
       },
     },
     {

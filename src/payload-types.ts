@@ -372,7 +372,7 @@ export interface Order {
    */
   status: 'awaiting_confirmation' | 'awaiting_payment' | 'paid' | 'shipped' | 'cancelled';
   /**
-   * Optional link to a saved customer record
+   * Optional link to a saved customer record. Choosing one fills in the blank fields below (and the delivery address for a delivery order).
    */
   customer?: (number | null) | Customer;
   customerFirstName: string;
@@ -443,11 +443,17 @@ export interface Order {
    */
   paymentAlert?: string | null;
   /**
-   * Totals and line items are locked while a payment link is live and after payment. Saving a change then shows an error.
+   * Calculated from the line items. Totals and line items are locked while a payment link is live and after payment. Saving a change then shows an error.
    */
   subtotalDkk: number;
+  /**
+   * Filled in for a home-delivery order from Site Settings (delivery price, free from the threshold). Type another amount to overrule it.
+   */
   shippingCostDkk?: number | null;
   discountDkk?: number | null;
+  /**
+   * Calculated: subtotal + shipping cost − discount.
+   */
   totalDkk: number;
   /**
    * True when line items were modified after the order was placed

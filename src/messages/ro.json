@@ -140,7 +140,8 @@
     "shippingCost": "Livrare",
     "total": "Total",
     "freeDeliveryFrom": "Gratuit de la {amount}",
-    "deliveryFree": "Gratuit"
+    "deliveryFree": "Gratuit",
+    "discount": "Reducere"
   },
   "about": {
     "title": "Despre noi",

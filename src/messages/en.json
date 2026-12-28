@@ -140,7 +140,8 @@
     "shippingCost": "Delivery",
     "total": "Total",
     "freeDeliveryFrom": "Free from {amount}",
-    "deliveryFree": "Free"
+    "deliveryFree": "Free",
+    "discount": "Discount"
   },
   "about": {
     "title": "About us",

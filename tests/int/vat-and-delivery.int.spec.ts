@@ -57,6 +57,42 @@ describe('payment link expiry (audit item 28)', () => {
   })
 })
 
+describe('shipping and discount on order emails', () => {
+  const html = (overrides: Record<string, unknown>) =>
+    paymentLinkEmail({ ...order, ...overrides } as never, 'https://pay.example/x').html
+  // Tags out, whitespace collapsed, so a label and its amount read as one line.
+  const text = (overrides: Record<string, unknown>) =>
+    html(overrides).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+
+  it('lists the delivery cost between the lines and the total', () => {
+    const body = text({ shippingMethod: 'delivery', shippingCostDkk: 50, totalDkk: 149.95 })
+    expect(body).toMatch(/Subtotal 99,95\skr\. Delivery 50,00\skr\. Order total \(incl\. VAT\) 149,95\skr\./)
+  })
+
+  it('says a delivery is free rather than hiding the row', () => {
+    const body = text({ shippingMethod: 'delivery' })
+    expect(body).toMatch(/Subtotal 99,95\skr\. Delivery Free Order total/)
+  })
+
+  it('lists a discount as a deduction', () => {
+    const body = text({ discountDkk: 9.95, totalDkk: 90 })
+    expect(body).toMatch(/Subtotal 99,95\skr\. Discount −9,95\skr\. Order total \(incl\. VAT\) 90,00\skr\./)
+    expect(body).not.toMatch(/Delivery/)
+  })
+
+  it('keeps a plain pickup order to the total alone', () => {
+    const body = text({})
+    expect(body).not.toMatch(/Subtotal|Delivery|Discount/)
+    expect(body).toMatch(/Order total \(incl\. VAT\) 99,95\skr\./)
+  })
+
+  it('uses the language of the order', () => {
+    const delivery = { shippingMethod: 'delivery', shippingCostDkk: 50, totalDkk: 149.95 }
+    expect(text({ ...delivery, locale: 'ro' })).toMatch(/Subtotal 99,95\skr\. Livrare 50,00\skr\./)
+    expect(text({ ...delivery, locale: 'da' })).toMatch(/Subtotal 99,95\skr\. Levering 50,00\skr\./)
+  })
+})
+
 describe('free delivery threshold (audit item 28)', () => {
   it('applies only when both a price and a threshold are set', () => {
     expect(deliveryCostDkk({ deliveryPriceDkk: 39 }, 500, true)).toBe(39)
