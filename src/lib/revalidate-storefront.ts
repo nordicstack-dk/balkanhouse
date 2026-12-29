@@ -7,6 +7,9 @@ export type StorefrontCacheTag = 'products' | 'categories' | 'promotions' | 'pag
 /** The caches the "Storefront caching" switch in Site Settings turns on and off. */
 export const CATALOG_CACHE_TAGS: StorefrontCacheTag[] = ['products', 'categories', 'promotions']
 
+/** Every storefront cache: what the "Refresh storefront" button in Site Settings clears. */
+export const STOREFRONT_CACHE_TAGS: StorefrontCacheTag[] = [...CATALOG_CACHE_TAGS, 'pages']
+
 /**
  * The "Storefront caching" switch (Site Settings). Only an explicit `false`
  * turns the catalogue cache off: a settings row saved before the switch existed,

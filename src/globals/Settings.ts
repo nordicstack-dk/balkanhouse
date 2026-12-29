@@ -160,7 +160,16 @@ export const Settings: GlobalConfig = {
           defaultValue: true,
           admin: {
             description:
-              'On: the shop keeps products, categories and promotions in a cache for up to 5 minutes, so pages load without asking the database. Saving in this admin panel clears the cache at once; a change made directly in the database can take 5 minutes and one extra page reload to show. Off: every page load reads the database, so the shop always shows current data, but pages are slower and the database works harder. Takes effect on the next page load after saving.',
+              'On: the shop keeps products, categories and promotions in a cache for up to 5 minutes, so pages load without asking the database. Saving in this admin panel clears the cache at once; a change made directly in the database can take 5 minutes and one extra page reload to show, unless you press "Refresh storefront now" below. Off: every page load reads the database, so the shop always shows current data, but pages are slower and the database works harder. Takes effect on the next page load after saving.',
+          },
+        },
+        {
+          name: 'refreshStorefrontAction',
+          type: 'ui',
+          admin: {
+            components: {
+              Field: '@/components/admin/RefreshStorefrontButton#RefreshStorefrontButton',
+            },
           },
         },
       ],

@@ -35,6 +35,7 @@ import { OrderSubtotalField as OrderSubtotalField_218bf6a8d01126b7bec1c1dc03e528
 import { OrderShippingCostField as OrderShippingCostField_218bf6a8d01126b7bec1c1dc03e528bf } from '@/components/admin/OrderTotalsFields'
 import { OrderGrandTotalField as OrderGrandTotalField_218bf6a8d01126b7bec1c1dc03e528bf } from '@/components/admin/OrderTotalsFields'
 import { OrdersAttentionBanner as OrdersAttentionBanner_990ba4227ab49bc0df57e66dc5573888 } from '@/components/admin/OrdersAttention'
+import { RefreshStorefrontButton as RefreshStorefrontButton_484493a6ee8cf5c67338ea6830b729fa } from '@/components/admin/RefreshStorefrontButton'
 import { StatisticsNavLink as StatisticsNavLink_a55fa534b87d64cfd7d613d32a22ad50 } from '@/components/admin/statistics/StatisticsNavLink'
 import { OrdersAttentionPanel as OrdersAttentionPanel_990ba4227ab49bc0df57e66dc5573888 } from '@/components/admin/OrdersAttention'
 import { StatisticsView as StatisticsView_abb5f63a5cdb34dac29d77bd1dc66db4 } from '@/components/admin/statistics/StatisticsView'
@@ -80,6 +81,7 @@ export const importMap = {
   "@/components/admin/OrderTotalsFields#OrderShippingCostField": OrderShippingCostField_218bf6a8d01126b7bec1c1dc03e528bf,
   "@/components/admin/OrderTotalsFields#OrderGrandTotalField": OrderGrandTotalField_218bf6a8d01126b7bec1c1dc03e528bf,
   "@/components/admin/OrdersAttention#OrdersAttentionBanner": OrdersAttentionBanner_990ba4227ab49bc0df57e66dc5573888,
+  "@/components/admin/RefreshStorefrontButton#RefreshStorefrontButton": RefreshStorefrontButton_484493a6ee8cf5c67338ea6830b729fa,
   "@/components/admin/statistics/StatisticsNavLink#StatisticsNavLink": StatisticsNavLink_a55fa534b87d64cfd7d613d32a22ad50,
   "@/components/admin/OrdersAttention#OrdersAttentionPanel": OrdersAttentionPanel_990ba4227ab49bc0df57e66dc5573888,
   "@/components/admin/statistics/StatisticsView#StatisticsView": StatisticsView_abb5f63a5cdb34dac29d77bd1dc66db4,
