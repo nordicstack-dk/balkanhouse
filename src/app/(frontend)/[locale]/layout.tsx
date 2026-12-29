@@ -60,7 +60,7 @@ export async function generateMetadata({
 /**
  * Root layout of the storefront. It owns <html> so the document carries the
  * page's language (audit item 34, WCAG 3.1.1). The locale comes from the route
- * parameter, not from getLocale()/headers, so ISR pages stay static.
+ * parameter, not from getLocale()/headers, so the prerendered pages stay static.
  */
 export default async function LocaleLayout({ children, params }: Props) {
   const { locale } = await params

@@ -1,7 +1,11 @@
 import type { GlobalConfig } from 'payload'
 
 import { hasAtMostTwoDecimals } from '@/lib/pricing'
-import { revalidateStorefrontTags } from '@/lib/revalidate-storefront'
+import {
+  CATALOG_CACHE_TAGS,
+  isCatalogCacheEnabled,
+  revalidateStorefrontTags,
+} from '@/lib/revalidate-storefront'
 import { authenticated } from '@/access'
 
 export const Settings: GlobalConfig = {
@@ -17,7 +21,15 @@ export const Settings: GlobalConfig = {
       'Site-wide contact and business details. Business fields left empty are simply not shown; fill them in before relying on them.',
   },
   hooks: {
-    afterChange: [() => revalidateStorefrontTags('pages')],
+    afterChange: [
+      ({ doc, previousDoc }) => {
+        // Flipping the catalogue-cache switch also drops the catalogue caches:
+        // entries written before it was turned off are long past their TTL, and
+        // an expired-by-time entry is served once more before it is refreshed.
+        const flipped = isCatalogCacheEnabled(doc) !== isCatalogCacheEnabled(previousDoc)
+        revalidateStorefrontTags('pages', ...(flipped ? CATALOG_CACHE_TAGS : []))
+      },
+    ],
   },
   fields: [
     {
@@ -133,6 +145,22 @@ export const Settings: GlobalConfig = {
             step: 1,
             description:
               'Optional. When filled in, the daily cron blanks names, email, phone and address on customers and their orders once their LAST order is older than this many months. Orders themselves are never deleted (bookkeeping). Leave empty to keep everything (nothing is anonymised).',
+          },
+        },
+      ],
+    },
+    {
+      type: 'collapsible',
+      label: 'Storefront caching',
+      fields: [
+        {
+          name: 'catalogCacheEnabled',
+          type: 'checkbox',
+          label: 'Cache products, categories and promotions',
+          defaultValue: true,
+          admin: {
+            description:
+              'On: the shop keeps products, categories and promotions in a cache for up to 5 minutes, so pages load without asking the database. Saving in this admin panel clears the cache at once; a change made directly in the database can take 5 minutes and one extra page reload to show. Off: every page load reads the database, so the shop always shows current data, but pages are slower and the database works harder. Takes effect on the next page load after saving.',
           },
         },
       ],

@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import Image from 'next/image'
+import { connection } from 'next/server'
 import { getTranslations, setRequestLocale } from 'next-intl/server'
 import { notFound } from 'next/navigation'
 
@@ -29,12 +30,11 @@ type Props = {
   params: Promise<{ locale: string; slug: string }>
 }
 
-// ISR: no product pages at build time; each is rendered on first visit,
-// cached, and regenerated at most every 60s using the tagged storefront cache.
-export function generateStaticParams() {
-  return []
-}
-export const revalidate = 60
+// Rendered per request (see `connection()` below), not cached as a whole page:
+// the "Storefront caching" switch in Site Settings must be able to turn caching
+// off at runtime, and Next cannot switch a time-cached page to live rendering
+// after the build. With the switch on, the data still comes from the tagged
+// storefront cache, so a render asks the database nothing.
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale: rawLocale, slug } = await params
@@ -65,6 +65,7 @@ export default async function ProductPage({ params }: Props) {
   const { locale: rawLocale, slug } = await params
   const locale = assertLocale(rawLocale)
   setRequestLocale(locale)
+  await connection()
 
   const sku = decodeProductSlug(slug)
   const [product, promotions, t, tUnit, tPrice] = await Promise.all([

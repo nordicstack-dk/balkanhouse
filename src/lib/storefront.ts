@@ -1,5 +1,6 @@
 import { unstable_cache } from 'next/cache'
 import type { Where } from 'payload'
+import { cache } from 'react'
 
 import type { Locale } from '@/i18n/routing'
 import { PUBLISHED_STOCK_STATUSES, STOCK_STATUS } from '@/lib/contracts'
@@ -7,6 +8,7 @@ import type { About, Category, Contact, Faq, Media, Product, Promotion, Setting 
 
 import { getPayloadClient } from './payload'
 import { isPromotionActive, sortPromotions } from './promotions'
+import { isCatalogCacheEnabled, type StorefrontCacheTag } from './revalidate-storefront'
 import { matchesSearch } from './search'
 import { searchProductIds } from './search-db'
 
@@ -18,6 +20,47 @@ export type ProductWithRelations = Product & {
 // Collection hooks call revalidateTag on every CMS change (see src/lib/revalidate-storefront.ts),
 // so this TTL is only a fallback; promotions still activate/expire within this window.
 const REVALIDATE_SECONDS = 300
+
+/**
+ * The "Storefront caching" switch in Site Settings, read once per request. The
+ * settings doc itself always comes from the cache (its 'pages' tag is expired
+ * the moment the switch is saved), so asking costs no database query.
+ */
+const catalogCacheEnabled = cache(async () => isCatalogCacheEnabled(await getSiteSettings()))
+
+/** Rows already asked for during this request, used while the cache is off. */
+const requestMemo = cache(() => new Map<string, Promise<unknown>>())
+
+/**
+ * Every catalogue read (products, categories, promotions) goes through here.
+ *
+ * Switch on: the tagged cache, as before. Switch off: straight to the database
+ * on every request, so the storefront shows what the database holds right now,
+ * including rows changed outside the admin panel. The pages that show
+ * catalogue data render per request for the same reason (they call
+ * `connection()`); a page cached as a whole would keep serving old data
+ * whatever this function did.
+ *
+ * With the cache off a request still asks for the same rows only once:
+ * generateMetadata and the page, or a layout and its page, share the result.
+ */
+async function catalogQuery<T>(
+  keyParts: string[],
+  tags: StorefrontCacheTag[],
+  fetcher: () => Promise<T>,
+): Promise<T> {
+  if (await catalogCacheEnabled()) {
+    return unstable_cache(fetcher, keyParts, { revalidate: REVALIDATE_SECONDS, tags })()
+  }
+  const memo = requestMemo()
+  const key = keyParts.join('\u0000')
+  let pending = memo.get(key) as Promise<T> | undefined
+  if (!pending) {
+    pending = fetcher()
+    memo.set(key, pending)
+  }
+  return pending
+}
 
 export const SHOP_PAGE_SIZE = 24
 
@@ -40,7 +83,9 @@ function publishedWhere(...clauses: Where[]): Where {
 }
 
 export async function getCategories(locale: Locale): Promise<Category[]> {
-  return unstable_cache(
+  return catalogQuery(
+    ['storefront', 'categories', locale],
+    ['categories'],
     async () => {
       const payload = await getPayloadClient()
       const result = await payload.find({
@@ -52,16 +97,16 @@ export async function getCategories(locale: Locale): Promise<Category[]> {
       })
       return result.docs
     },
-    ['storefront', 'categories', locale],
-    { revalidate: REVALIDATE_SECONDS, tags: ['categories'] },
-  )()
+  )
 }
 
 export async function getCategoryBySlug(
   slug: string,
   locale: Locale,
 ): Promise<Category | null> {
-  return unstable_cache(
+  return catalogQuery(
+    ['storefront', 'category', slug, locale],
+    ['categories'],
     async () => {
       const payload = await getPayloadClient()
       const result = await payload.find({
@@ -73,9 +118,7 @@ export async function getCategoryBySlug(
       })
       return result.docs[0] ?? null
     },
-    ['storefront', 'category', slug, locale],
-    { revalidate: REVALIDATE_SECONDS, tags: ['categories'] },
-  )()
+  )
 }
 
 function cachedCatalog(options: {
@@ -83,8 +126,7 @@ function cachedCatalog(options: {
   categoryId?: number
   limit?: number
 }): Promise<ProductWithRelations[]> {
-  return unstable_cache(
-    () => fetchProducts(options),
+  return catalogQuery(
     [
       'storefront',
       'products',
@@ -92,8 +134,9 @@ function cachedCatalog(options: {
       String(options.categoryId ?? 'all'),
       String(options.limit ?? 'unbounded'),
     ],
-    { revalidate: REVALIDATE_SECONDS, tags: ['products'] },
-  )()
+    ['products'],
+    () => fetchProducts(options),
+  )
 }
 
 /** Load full product docs (with relations) for the given IDs, preserving order. */
@@ -185,8 +228,7 @@ export async function getProductsPage(options: {
     }
   }
 
-  return unstable_cache(
-    () => fetchProductsPage({ ...options, page }),
+  return catalogQuery(
     [
       'storefront',
       'products-page',
@@ -194,8 +236,9 @@ export async function getProductsPage(options: {
       String(options.categoryId ?? 'all'),
       String(page),
     ],
-    { revalidate: REVALIDATE_SECONDS, tags: ['products'] },
-  )()
+    ['products'],
+    () => fetchProductsPage({ ...options, page }),
+  )
 }
 
 async function fetchProductsPage(options: {
@@ -229,7 +272,9 @@ export async function getProductBySku(
   sku: string,
   locale: Locale,
 ): Promise<ProductWithRelations | null> {
-  return unstable_cache(
+  return catalogQuery(
+    ['storefront', 'product', sku, locale],
+    ['products'],
     async () => {
       const payload = await getPayloadClient()
       const result = await payload.find({
@@ -243,9 +288,7 @@ export async function getProductBySku(
       })
       return (result.docs[0] as ProductWithRelations) ?? null
     },
-    ['storefront', 'product', sku, locale],
-    { revalidate: REVALIDATE_SECONDS, tags: ['products'] },
-  )()
+  )
 }
 
 /**
@@ -261,7 +304,9 @@ export async function getRelatedProductsByKeyword(
   const normalized = keyword?.trim().toLowerCase()
   if (!normalized) return []
 
-  return unstable_cache(
+  return catalogQuery(
+    ['storefront', 'related', normalized, String(excludeProductId), locale, String(limit)],
+    ['products'],
     async () => {
       const payload = await getPayloadClient()
       const result = await payload.find({
@@ -278,9 +323,7 @@ export async function getRelatedProductsByKeyword(
       })
       return result.docs as ProductWithRelations[]
     },
-    ['storefront', 'related', normalized, String(excludeProductId), locale, String(limit)],
-    { revalidate: REVALIDATE_SECONDS, tags: ['products'] },
-  )()
+  )
 }
 
 /**
@@ -291,7 +334,9 @@ export async function getRelatedProductsByKeyword(
  * the exact day check happens per request.
  */
 async function getCurrentAndUpcomingPromotions(): Promise<Promotion[]> {
-  return unstable_cache(
+  return catalogQuery(
+    ['storefront', 'promotions', 'v2'],
+    ['promotions'],
     async () => {
       const payload = await getPayloadClient()
       const cutoff = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString()
@@ -309,9 +354,7 @@ async function getCurrentAndUpcomingPromotions(): Promise<Promotion[]> {
 
       return result.docs
     },
-    ['storefront', 'promotions', 'v2'],
-    { revalidate: REVALIDATE_SECONDS, tags: ['promotions'] },
-  )()
+  )
 }
 
 /** Promotions live right now (Copenhagen calendar days), highest discount first. */
@@ -361,7 +404,9 @@ export async function getSitemapData(): Promise<{
   products: { sku: string; updatedAt?: string }[]
   categories: { slugs: Partial<Record<Locale, string>>; updatedAt?: string }[]
 }> {
-  return unstable_cache(
+  return catalogQuery(
+    ['storefront', 'sitemap'],
+    ['products', 'categories'],
     async () => {
       const payload = await getPayloadClient()
       const [products, categories] = await Promise.all([
@@ -393,9 +438,7 @@ export async function getSitemapData(): Promise<{
           .filter((c) => Boolean(c.slugs.ro)),
       }
     },
-    ['storefront', 'sitemap'],
-    { revalidate: REVALIDATE_SECONDS, tags: ['products', 'categories'] },
-  )()
+  )
 }
 
 /** `{ ro, da, en }` from a locale:'all' field, ignoring empty values. */
@@ -413,7 +456,9 @@ function localizedValues(value: unknown): Partial<Record<Locale, string>> {
 
 /** Every language's slug for one category, for its hreflang alternates. */
 export async function getCategorySlugs(categoryId: number): Promise<Partial<Record<Locale, string>>> {
-  return unstable_cache(
+  return catalogQuery(
+    ['storefront', 'category-slugs', String(categoryId)],
+    ['categories'],
     async () => {
       const payload = await getPayloadClient()
       const doc = await payload.findByID({
@@ -425,9 +470,7 @@ export async function getCategorySlugs(categoryId: number): Promise<Partial<Reco
       })
       return localizedValues((doc as { slug?: unknown }).slug)
     },
-    ['storefront', 'category-slugs', String(categoryId)],
-    { revalidate: REVALIDATE_SECONDS, tags: ['categories'] },
-  )()
+  )
 }
 
 export async function getAboutContent(locale: Locale): Promise<About> {

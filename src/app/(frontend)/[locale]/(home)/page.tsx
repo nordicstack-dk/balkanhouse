@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { connection } from 'next/server'
 import { getTranslations, setRequestLocale } from 'next-intl/server'
 
 import { FeaturedCategories } from '@/components/home/FeaturedCategories'
@@ -17,9 +18,11 @@ type Props = {
   params: Promise<{ locale: string }>
 }
 
-// ISR: static shell regenerated at most every 60s; data comes from the tagged
-// storefront cache which is invalidated on CMS changes.
-export const revalidate = 60
+// Rendered per request (see `connection()` below), not cached as a whole page:
+// the "Storefront caching" switch in Site Settings must be able to turn caching
+// off at runtime, and Next cannot switch a time-cached page to live rendering
+// after the build. With the switch on, the data still comes from the tagged
+// storefront cache, so a render asks the database nothing.
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const locale = assertLocale((await params).locale)
@@ -32,6 +35,7 @@ export default async function HomePage({ params }: Props) {
   const { locale: rawLocale } = await params
   const locale = assertLocale(rawLocale)
   setRequestLocale(locale)
+  await connection()
 
   const [categories, promotions, t] = await Promise.all([
     getCategories(locale),
